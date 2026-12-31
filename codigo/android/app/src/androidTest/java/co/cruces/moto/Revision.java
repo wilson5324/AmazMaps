@@ -50,12 +50,12 @@ public final class Revision extends Instrumentation {
             foto("2busqueda", 5000);
             Red.Lugar d = new Red.Lugar(); d.nombre = "Parque Metropolitano Simón Bolívar"; d.detalle = "Teusaquillo, Bogotá"; d.lat = 4.6587491; d.lon = -74.094133;
             paso(() -> a.elegido(d)); foto("3previa", 8000);
-            paso(() -> a.configuracion(true)); foto("4config", 1500);
+            paso(() -> a.configuracion(true)); foto("4config", 1500); paso(() -> a.abrirPagina(MainActivity.RELOJ)); foto("4reloj", 1000);
             paso(() -> { a.configuracion(false); MainActivity.simular = true; a.iniciar(); }); foto("5viaje", 16000);
-            paso(() -> a.configuracion(true)); foto("6config", 25000);
+            paso(() -> { a.configuracion(true); a.abrirPagina(MainActivity.DESARROLLO); }); foto("6config", 25000);
             paso(() -> { a.configuracion(false); a.stopService(new android.content.Intent(a, ViajeService.class)); }); foto("7fin", 4000);
             nota.append("trayectos: ").append(m.getString("trayectos", "")).append('\n');
-            paso(() -> a.configuracion(true)); foto("8trayectos", 2500);
+            paso(() -> { a.configuracion(true); a.abrirPagina(MainActivity.TRAYECTOS); }); foto("8trayectos", 2500);
         } catch (Throwable e) { nota.append(android.util.Log.getStackTraceString(e)); }
         getTargetContext().stopService(new android.content.Intent(getTargetContext(), ViajeService.class)); MainActivity.simular = false; MainActivity.fija = null;
         android.content.SharedPreferences.Editor e = m.edit().putBoolean(Voz.AJUSTE, voz).putBoolean(Trayectos.AJUSTE, vel);

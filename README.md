@@ -6,14 +6,22 @@ Mapa de cruces y rotondas en el reloj, para ir en moto.
 
 La app del teléfono calcula la ruta y prepara el mapa; la app del reloj lo pide y lo dibuja, con la salida resaltada. Antes se llamaba Cruces.
 
-## Pantalla y temas
+## Opciones
 
 En el teléfono, en **Configuración**:
 
-- **Tiempo de pantalla encendida:** 15 segundos (lo normal), 30 segundos, 1 minuto, 5 minutos o siempre. El cambio llega al reloj en un segundo.
 - **Tema:** Clásico o Vice, inspirado en el mapa de GTA 6. Cambia los colores del teléfono y del reloj.
+- **Ajustes del reloj:** tiempo de pantalla encendida (15 segundos, 30 segundos, 1 minuto, 5 minutos o siempre), brillo y permiso para ver el nombre de la canción. Los cambios llegan al reloj en un segundo.
+- **Trayectos:** velocidad promedio y máxima de cada viaje.
+- **Modo desarrollador:** muestra un menú con la prueba de voz, la simulación del recorrido, los datos del viaje y los ajustes de batería.
 
 Al girar la muñeca, el reloj vuelve al mapa. Encender la pantalla con ese gesto lo hace el propio reloj, así que debe estar activado en sus ajustes. Con la pantalla apagada, el reloj puede no vibrar en los cruces; la guía por voz del teléfono sigue sonando.
+
+## Música
+
+En el reloj, desliza a la derecha para controlar la música del teléfono: pausa, canción anterior o siguiente y volumen. Desliza a la izquierda para volver al mapa; al acercarte a un cruce vuelve solo.
+
+Funciona con AmazMaps abierta en el teléfono o con un viaje en marcha. Para ver el nombre de la canción, Android exige dar acceso a las notificaciones; es opcional, y la app no las lee ni las guarda.
 
 ![Temas en el Active Max](imagenes/vista_previa_temas.png)
 
@@ -39,7 +47,7 @@ Gradle busca Android en la variable `ANDROID_HOME`, o en `sdk.dir` dentro de `co
 
 ## App del teléfono
 
-El tiempo de pantalla y los temas necesitan la 0.8.0, que hay que compilar. Para usar la 0.7.0 sin compilar, copia el APK de `instaladores/` al teléfono, ábrelo y acepta la ubicación precisa y las notificaciones.
+Las opciones de arriba necesitan la 0.9.0, que hay que compilar. Para usar la 0.7.0 sin compilar, copia el APK de `instaladores/` al teléfono, ábrelo y acepta la ubicación precisa y las notificaciones.
 
 Para compilarla y pasar las pruebas, desde `codigo/android`:
 

@@ -17,6 +17,7 @@ def cara(f):
         elif w['t'] == 'IMG': i = Image.open(os.path.join(A, w['src'])).convert('RGBA'); i = i.resize((i.width*S, i.height*S), Image.LANCZOS); im.paste(i, (round(x*S), round(y*S)), i)
         if w['t'] not in ('TEXT', 'BUTTON') or not w['text']: continue
         t = ImageFont.truetype('C:/Windows/Fonts/arial.ttf', w['text_size']*S); iz = w.get('align_h') == 'LEFT'; c = rgb(w['color'])
+        while w.get('text_style') == 'ELLIPSIS' and d.textlength(w['text'], font=t) > a*S: w['text'] = w['text'].rstrip('…')[:-1] + '…'
         if w.get('text_style') == 'WRAP':
             l = ['']
             for q in w['text'].split():
@@ -28,7 +29,7 @@ def cara(f):
             if d.textlength(w['text'], font=t) > a*S: print('texto ancho:', w['text'])
     m = Image.new('L', im.size); ImageDraw.Draw(m).ellipse((0, 0, 480*S-1, 480*S-1), fill=255)
     o = Image.new('RGB', im.size, (70, 70, 70)); o.paste(im, (0, 0), m); return o.resize((480, 480), Image.LANCZOS)
-K = ['viaje', 'vice', 'vice2', 'vice_pregunta', 'vice_llego', 'sin_senal']
-o = Image.new('RGB', (1500, 1000), (70, 70, 70))
+K = ['viaje', 'vice', 'vice2', 'vice_pregunta', 'vice_llego', 'sin_senal', 'musica', 'musica2']
+o = Image.new('RGB', (1500, 1500), (70, 70, 70))
 for k, n in enumerate(K): o.paste(cara(F[n]), (10 + k % 3*500, 10 + k//3*500))
 o.save(sys.argv[2])

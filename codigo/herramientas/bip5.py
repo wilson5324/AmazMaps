@@ -2,7 +2,7 @@
 import os
 from PIL import Image, ImageDraw
 R = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..'); A, B = R + '/reloj/assets/default.r/', R + '/reloj-bip5/assets/bip5/'
-TAM = dict(cruces=64, moto=44, icon=124, terminar=52, telefono_si=28, telefono_no=28)
+TAM = dict(cruces=64, moto=44, icon=124, terminar=52, telefono_si=28, telefono_no=28, m_play=84, m_pausa=84, m_sig=84, m_ant=84, m_mas=84, m_menos=84)
 os.makedirs(B + 'vice/c', exist_ok=True)
 for f in [f for f in os.listdir(A) if f.endswith('.png')] + ['vice/' + f for f in os.listdir(A + 'vice')]:
     n = os.path.basename(f)[:-4]; t = TAM.get(n, 48); im = Image.open(A + f).convert('RGBA').resize((t, t), Image.LANCZOS)

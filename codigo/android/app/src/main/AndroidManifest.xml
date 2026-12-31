@@ -28,5 +28,9 @@
             </intent-filter>
         </activity>
         <service android:name=".ViajeService" android:exported="false" android:foregroundServiceType="location" />
+        <!-- Opcional: solo para mostrar en el reloj el nombre de la cancion -->
+        <service android:name=".PermisoCancion" android:exported="true" android:label="AmazMaps: nombre de la canción" android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE">
+            <intent-filter><action android:name="android.service.notification.NotificationListenerService" /></intent-filter>
+        </service>
     </application>
 </manifest>

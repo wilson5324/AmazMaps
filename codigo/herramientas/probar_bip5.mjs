@@ -16,11 +16,15 @@ const fetch = async ({ url }) => {
   const u = new URL(url); urls.add(u.pathname + (u.pathname === '/mapa' ? u.search : '')); if (u.host !== '127.0.0.1:27466') throw Error('host')
   const d = datos[n % datos.length]; let r
   if (u.pathname === '/terminar') { if (u.searchParams.get('k') !== k) throw Error('clave'); modo = 'sin_ruta'; r = { ok: 1 } }
+  else if (u.pathname === '/musica') r = ordenar(u.searchParams.get('a'))
   else if (modo === 'sin_ruta') r = u.pathname === '/mapa' ? { id: -1 } : { e: 'sin_ruta' }
   else if (u.pathname === '/mapa') { if (u.searchParams.get('reloj') !== 'bip5') throw Error('mapa de otro reloj'); n++; r = { ...datos[n % datos.length].mapa, id: ++id } }
   else r = { ...d.pos, e: modo === 'ok' ? d.pos.e : modo, k, n: +u.searchParams.get('v') === id ? 0 : 1 }
-  return { status: 200, body: JSON.stringify(u.pathname === '/pos' ? { ...r, ...ajustes } : r) }
+  return { status: 200, body: JSON.stringify(u.pathname === '/pos' ? { ...r, ...ajustes, ...(u.searchParams.get('mu') === '1' ? { mu: ordenar('') } : {}) } : r) }
 }
+let sonido = { p: 0, t: '', a: '', v: 40 }, ordenes = []
+const ordenar = (a) => { if (a) ordenes.push(a); if (a === 'play') sonido.p = 1 - sonido.p; if (a === 'mas') sonido.v += 10; return { ...sonido } }
+const luz = { nivel: 55, auto: true }; let gesto = null
 // Bluetooth
 let alReloj, alTel = [], cortado = false, envios = 0, estados = []
 const ble = { createConnect: (f) => { alReloj = f }, disConnect() {}, addListener: (f) => estados.push(f), removeListener() {}, connectStatus: () => !cortado,
@@ -40,7 +44,8 @@ const createWidget = (t, o) => { if (vivos.length >= tope) throw Error('sin memo
 const log = { getLogger: () => new Proxy({}, { get: () => () => {} }) }, mod = {
   '@zos/ui': { createWidget, deleteWidget, setStatusBarVisible() {}, widget: nombre, prop: nombre, event: nombre, align: nombre, text_style: nombre },
   '@zos/sensor': { VIBRATOR_SCENE_SHORT_STRONG: 24, Vibrator: class { start(o) { if (o.mode !== 24) throw Error('vibra'); vibra++ } stop() {} } },
-  '@zos/display': new Proxy({}, { get: (_, f) => (o) => { if (f === 'setPageBrightTime') brillo.push(o.brightTime) } }), '@zos/ble': ble, '@zos/utils': { log, px: (v) => v }, '@zos/app': { getPackageInfo: () => ({ appId: 1099906 }) }, '@zos/device': { getDeviceInfo: () => ({}) }, '@zos/i18n': { getText: (s) => s }, '@zos/router': { push() {} }, '@zos/settings': {}, '@zos/timer': null }
+  '@zos/display': new Proxy({}, { get: (_, f) => (o) => { if (f === 'setPageBrightTime') brillo.push(o.brightTime); if (f === 'getBrightness') return luz.nivel; if (f === 'getAutoBrightness') return luz.auto; if (f === 'setBrightness') luz.nivel = o.brightness; if (f === 'setAutoBrightness') luz.auto = o.autoBright } }),
+  '@zos/interaction': { GESTURE_LEFT: 'GESTURE_LEFT', GESTURE_RIGHT: 'GESTURE_RIGHT', onGesture: (o) => { gesto = o.callback }, offGesture() { gesto = null } }, '@zos/ble': ble, '@zos/utils': { log, px: (v) => v }, '@zos/app': { getPackageInfo: () => ({ appId: 1099906 }) }, '@zos/device': { getDeviceInfo: () => ({}) }, '@zos/i18n': { getText: (s) => s }, '@zos/router': { push() {} }, '@zos/settings': {}, '@zos/timer': null }
 const pedir = (m) => { if (!mod[m]) throw Error('el Bip 5 no tiene ' + m); return mod[m] }
 let app, pagina, lado
 const sinAsync = (c) => { if (/\basync\b|\bawait\b/.test(c.replace(/^\s*\/\/.*$/gm, ''))) throw Error('usa async/await en el reloj'); return c }
@@ -68,7 +73,20 @@ ajustes = { s: 60, m: 'vice' }; await esperar(8000); foto('vice'); todas((s) => 
 await esperar(60000); foto('vice2'); pagina.xMapa[0].toque(); foto('vice_pregunta'); pagina.cerrarPregunta()
 modo = 'llego'; await esperar(3000); foto('vice_llego'); modo = 'ok'; await esperar(8000)
 { const c = brillo.length; salto += 60000; await esperar(8000); exige(brillo.length === c + 1 && pagina.tarjeta.visible === false, 'al volver a encenderse cuenta otra vez') }
-ajustes = {}; await esperar(8000); todas((s) => s.startsWith('c/'), 'vuelve al clasico'); exige(brillo.at(-1) === 4 * 3600000, 'telefono sin actualizar: como antes'); ajustes = { s: 15, m: 'clasico' }
+// Icono del telefono, brillo y musica
+ajustes = { s: 15, m: 'vice', b: 70 }; await esperar(8000); exige(pagina.conexiones[1].src === 'vice/telefono_si.png', 'icono del telefono en vice'); exige(luz.nivel === 70 && !luz.auto, 'brillo 70')
+exige(pagina.deslizar('GESTURE_UP') === false && gesto('GESTURE_RIGHT') === true && pagina.musica, 'abre la musica'); { const c = pagina.musica; gesto('GESTURE_RIGHT'); exige(pagina.musica === c, 'no se abre dos veces') }
+await esperar(3000); exige(pagina.musica.titulo.text === 'Música del teléfono' && pagina.musica.artista.text === 'En pausa', 'sin permiso para la cancion')
+sonido.t = 'Una canción con un nombre bastante largo'; sonido.a = 'Artista'; pagina.musica.play.toque(); await esperar(3000); foto('musica')
+exige(pagina.musica.play.src === 'vice/m_pausa.png' && pagina.musica.titulo.text === sonido.t && pagina.musica.volumen.text === '40%', 'suena')
+for (const s of ['m_sig.png', 'm_ant.png', 'm_mas.png', 'm_menos.png']) vivos.find((w) => w.src === s).toque()
+await esperar(2500); exige(ordenes.join() === 'play,sig,ant,mas,menos', 'ordenes ' + ordenes)
+ajustes = { s: 15, m: 'clasico', b: -1 }; await esperar(4000); foto('musica2'); exige(pagina.musica.play.src === 'm_pausa.png' && pagina.conexiones[1].src === 'telefono_si.png', 'cambia de tema con la musica'); exige(luz.nivel === 55 && luz.auto, 'devuelve el brillo')
+{ const n = vivos.length; gesto('GESTURE_LEFT'); exige(!pagina.musica && vivos.length === n - 11, 'vuelve al mapa') }
+gesto('GESTURE_RIGHT'); vivos.find((w) => w.text === 'Volver al mapa').toque(); exige(!pagina.musica, 'boton de volver')
+gesto('GESTURE_RIGHT'); pagina.aviso = -5; await esperar(3000); exige(!pagina.musica, 'en el cruce vuelve el mapa')
+ajustes = { s: 15, m: 'clasico', b: 30 }; await esperar(5000); exige(luz.nivel === 30, 'brillo 30')
+ajustes = {}; await esperar(8000); exige(luz.nivel === 55 && luz.auto, 'sin brillo del telefono'); todas((s) => s.startsWith('c/'), 'vuelve al clasico'); exige(brillo.at(-1) === 4 * 3600000, 'telefono sin actualizar: como antes'); ajustes = { s: 15, m: 'clasico' }
 cortado = true; await esperar(12000); foto('sin_senal'); exige(ver() === 'SIN SEÑAL' && pagina.usadas === 0, 'corte')
 cortado = false; estados.forEach((f) => f(true)); await esperar(12000); exige(pagina.tarjeta.visible === false && pagina.mapaId > 0, 'reconexion')
 modo = 'cerrada'; await esperar(6000); foto('cerrada'); exige(ver().startsWith('Abre AmazMaps'), 'cerrada')

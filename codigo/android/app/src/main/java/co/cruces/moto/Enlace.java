@@ -17,10 +17,11 @@ final class Enlace {
         if (servidor == null) servidor = new Servidor(new Servidor.Fuente() {
             @Override public String posicion(Map<String, String> m) {
                 vista = SystemClock.elapsedRealtime(); ViajeService s = ViajeService.activo;
-                return Ajustes.agregar(s != null ? s.posicion(m) : "{\"e\":\"sin_ruta\"}", Ajustes.pantalla(app), Ajustes.tema(app));
+                return Ajustes.agregar(s != null ? s.posicion(m) : "{\"e\":\"sin_ruta\"}", Ajustes.pantalla(app), Ajustes.tema(app), Ajustes.brillo(app), "1".equals(m.get("mu")) ? Musica.estado(app) : null);
             }
             @Override public String mapa(Map<String, String> m) { ViajeService s = ViajeService.activo; return s != null ? s.mapa(Pantalla.de(m.get("reloj"))) : "{\"id\":-1}"; }
             @Override public String terminar(Map<String, String> m) { ViajeService s = ViajeService.activo; return s != null ? s.terminar(m) : "{\"ok\":0}"; }
+            @Override public String musica(Map<String, String> m) { return Musica.mandar(app, m.get("a")); }
         }, Servidor.PUERTO);
         duenos.add(dueno);
     }

@@ -17,6 +17,7 @@ def cara(L):
         elif t == 'IMG': 
             i = Image.open(f"{R}/assets/bip5/{w['src']}").convert('RGBA'); o = Image.new('RGBA', (a, h)); o.paste(i, (w.get('pos_x') or 0, w.get('pos_y') or 0))
             o = o.resize((a*S, h*S), Image.LANCZOS).rotate(-(w.get('angle') or 0), Image.BICUBIC, center=((w.get('center_x') or 0)*S, (w.get('center_y') or 0)*S)); im.paste(o, (x*S, y*S), o)
+        while t == 'TEXT' and w.get('text_style') == 'ELLIPSIS' and d.textlength(w['text'], font=ImageFont.truetype('C:/Windows/Fonts/arial.ttf', w['text_size']*S)) > a*S: w['text'] = w['text'].rstrip('…')[:-1] + '…'
         if t == 'TEXT' and w.get('text_style') == 'WRAP' and w['text']:
             f = ImageFont.truetype('C:/Windows/Fonts/arial.ttf', w['text_size']*S); l = ['']
             for q in w['text'].split():
@@ -28,7 +29,7 @@ def cara(L):
             if d.textlength(w['text'], font=f) > a*S: print('texto ancho:', w['text'])
     m = Image.new('L', im.size); ImageDraw.Draw(m).rounded_rectangle((0, 0, 320*S-1, 380*S-1), 69*S, fill=255)
     o = Image.new('RGB', im.size, (70, 70, 70)); o.paste(im, (0, 0), m); return o.resize((320, 380), Image.LANCZOS)
-K = ['espera', 'viaje'] + [k for k in F if k[0] == 'm'][:4] + ['pregunta', 'sin_senal', 'llego', 'reabierta'] + [k for k in ('vice', 'vice2', 'vice_pregunta', 'vice_llego') if k in F]
+K = ['espera', 'viaje'] + [k for k in F if k[0] == 'm'][:4] + ['pregunta', 'sin_senal', 'llego', 'reabierta'] + [k for k in ('vice', 'vice2', 'vice_pregunta', 'vice_llego', 'musica', 'musica2') if k in F]
 h = Image.new('RGB', (5*340+20, -(-len(K)//5)*400+20), (70, 70, 70))
 for k, n in enumerate(K): h.paste(cara(F[n]), (20+k % 5*340, 20+k//5*400))
 h.save(sys.argv[2])

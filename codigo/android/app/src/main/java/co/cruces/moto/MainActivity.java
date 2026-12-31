@@ -46,17 +46,18 @@ import org.json.JSONObject;
 public final class MainActivity extends Activity implements LocationListener {
     private static final int GRIS = 0xFFAAB2BD, AMBAR = 0xFFFFC107;
     private static final int RECIENTES = 3;
-    private static final String ABIERTA = "configuracion";
+    private static final String ABIERTA = "configuracion", PAGINA = "pagina";
+    static final int MENU = 0, RELOJ = 1, TRAYECTOS = 2, DESARROLLO = 3;   // paginas de la configuracion
     static boolean simular;   // se apaga al cerrar la app, para no simular un viaje real por descuido
     static Location fija;     // solo para pruebas: posicion que reemplaza al GPS
 
     private Tema tema;
     private final Handler h = new Handler(Looper.getMainLooper());
     private final ExecutorService red = Executors.newSingleThreadExecutor();
-    private Mapa mapa; private FrameLayout raiz; private ScrollView config, desplegable;
+    private Mapa mapa; private FrameLayout raiz, config; private ScrollView desplegable; private final ScrollView[] paginas = new ScrollView[4]; private int pagina; private Switch simulacion;
     private LinearLayout pie, lista, inicio, previa, viaje, giro, trayectos;
     private EditText buscador; private ImageView borrar, reloj; private MapaView copiaReloj;
-    private TextView aviso, prevNombre, prevResumen, prevCalles, aceptar, giroDistancia, giroTitulo, viajeNombre, viajeResumen, viajeVelocidad, viajeReloj, simulando, datos;
+    private TextView aviso, prevNombre, prevResumen, prevCalles, aceptar, giroDistancia, giroTitulo, viajeNombre, viajeResumen, viajeVelocidad, viajeReloj, simulando, datos, cancion;
     private Red.Lugar lugar; private Ruta ruta; private Location yo; private Voz prueba;
     private String compartida = ""; private int calculo, barraArriba; private boolean resultados, iniciando, huboViaje;
     private final Runnable refresco = new Runnable() { @Override public void run() { mostrar(); h.postDelayed(this, 1000); } };
@@ -99,7 +100,7 @@ public final class MainActivity extends Activity implements LocationListener {
         recientes(); mostrar();
         if (!permiso()) pedirPermiso();
         if (b == null) recibir(getIntent());
-        else if (b.containsKey(ABIERTA)) { configuracion(true); config.post(() -> config.scrollTo(0, b.getInt(ABIERTA))); }   // al cambiar de tema
+        else if (b.containsKey(ABIERTA)) { configuracion(true); abrirPagina(b.getInt(PAGINA)); config.post(() -> paginas[pagina].scrollTo(0, b.getInt(ABIERTA))); }   // al cambiar de tema
     }
 
     private void margenes() {
@@ -155,28 +156,17 @@ public final class MainActivity extends Activity implements LocationListener {
     }
 
     private void crearConfiguracion() {
-        config = new ScrollView(this); config.setBackgroundColor(tema.config); config.setClickable(true);
-        LinearLayout c = columna(); c.setPadding(dp(20), dp(8), dp(20), dp(24)); config.addView(c);
-        LinearLayout f = fila(); f.addView(icono(R.drawable.ic_volver, "Volver al mapa", () -> configuracion(false)), new LinearLayout.LayoutParams(dp(48), dp(48)));
-        TextView t = texto(f, 22, Color.WHITE, true); t.setText("Configuración"); t.setPadding(dp(8), 0, 0, 0); c.addView(f);
+        config = new FrameLayout(this); config.setBackgroundColor(tema.config); config.setClickable(true);
+        crearMenu(); crearReloj(); crearTrayectos(); crearDesarrollo();
+        raiz.addView(config, new FrameLayout.LayoutParams(-1, -1)); ver(config, false);
+    }
 
-        seccion(c, "Guía por voz");
+    private void crearMenu() {
+        LinearLayout c = pagina(MENU, "Configuración");
+        seccion(c, "Guía");
         interruptor(c, "Guía por voz", Voz.activada(this)).setOnCheckedChangeListener((v, si) -> {
             memoria().edit().putBoolean(Voz.AJUSTE, si).apply(); if (!si && ViajeService.activo != null) ViajeService.activo.callar();
         });
-        ancho(c, "Probar la voz", () -> {
-            if (prueba == null) prueba = new Voz(this);
-            prueba.decir("En 300 metros, en la rotonda, toma la cuarta salida");
-            h.postDelayed(() -> { if (!prueba.problema.isEmpty()) mensaje(prueba.problema); }, 1500);
-        });
-
-        seccion(c, "Reloj");
-        texto(c, 18, Color.WHITE, false).setText("Tiempo de pantalla encendida");
-        List<String> tiempos = new ArrayList<>(); int elegido = 0;
-        for (int i = 0; i < Ajustes.SEGUNDOS.length; i++) { tiempos.add(Ajustes.nombre(Ajustes.SEGUNDOS[i])); if (Ajustes.SEGUNDOS[i] == Ajustes.pantalla(this)) elegido = i; }
-        opciones(c, tiempos, elegido, i -> memoria().edit().putInt(Ajustes.PANTALLA, Ajustes.SEGUNDOS[i]).apply());
-        texto(c, 14, GRIS, false).setText("Al girar la muñeca, el reloj vuelve a mostrar el mapa. Para eso activa en el reloj el encendido al levantar la muñeca. "
-                + "Con la pantalla apagada, el reloj puede no vibrar en los cruces; la guía por voz sigue sonando.");
 
         seccion(c, "Tema");
         List<String> temas = new ArrayList<>(); for (Tema x : Tema.TODOS) temas.add(x.nombre);
@@ -186,7 +176,58 @@ public final class MainActivity extends Activity implements LocationListener {
         });
         texto(c, 14, GRIS, false).setText("Cambia los colores del teléfono y del reloj.");
 
-        seccion(c, "Trayectos");
+        seccion(c, "Más opciones");
+        entrada(c, "Ajustes del reloj", "Pantalla, brillo y música", RELOJ);
+        entrada(c, "Trayectos", "Tus viajes y su velocidad", TRAYECTOS);
+        Switch modo = interruptor(c, "Modo desarrollador", Ajustes.desarrollo(this));
+        ((LinearLayout.LayoutParams) modo.getLayoutParams()).topMargin = dp(12);
+        View desarrollo = entrada(c, "Opciones de desarrollador", "Voz, simulación, datos del viaje y batería", DESARROLLO);
+        ver(desarrollo, Ajustes.desarrollo(this));
+        modo.setOnCheckedChangeListener((v, si) -> {
+            memoria().edit().putBoolean(Ajustes.DESARROLLO, si).apply(); ver(desarrollo, si);
+            if (!si) simulacion.setChecked(false);   // sin el menu no habria donde apagarla
+        });
+
+        TextView a = texto(c, 12, GRIS, false); a.setPadding(0, dp(24), 0, 0);
+        a.setText("Mapa: OpenFreeMap © OpenMapTiles, datos de © OpenStreetMap. Rutas: Valhalla (FOSSGIS). Búsqueda: Photon y el localizador de Android.");
+    }
+
+    private void crearReloj() {
+        LinearLayout c = pagina(RELOJ, "Ajustes del reloj");
+        seccion(c, "Tiempo de pantalla encendida");
+        List<String> tiempos = new ArrayList<>(); int elegido = 0;
+        for (int i = 0; i < Ajustes.SEGUNDOS.length; i++) { tiempos.add(Ajustes.nombre(Ajustes.SEGUNDOS[i])); if (Ajustes.SEGUNDOS[i] == Ajustes.pantalla(this)) elegido = i; }
+        opciones(c, tiempos, elegido, i -> memoria().edit().putInt(Ajustes.PANTALLA, Ajustes.SEGUNDOS[i]).apply());
+        texto(c, 14, GRIS, false).setText("Al girar la muñeca, el reloj vuelve a mostrar el mapa. Para eso activa en el reloj el encendido al levantar la muñeca. "
+                + "Con la pantalla apagada, el reloj puede no vibrar en los cruces; la guía por voz sigue sonando.");
+
+        seccion(c, "Brillo");
+        int b = Ajustes.brillo(this);
+        Switch propio = interruptor(c, "Usar el brillo del reloj", b < 0);
+        LinearLayout ajuste = columna(); c.addView(ajuste); ver(ajuste, b >= 0);
+        TextView nivel = texto(ajuste, 17, Color.WHITE, false);
+        SeekBar barra = new SeekBar(this); barra.setMax(9); barra.setSaveEnabled(false); barra.setProgressTintList(ColorStateList.valueOf(tema.ruta)); barra.setThumbTintList(ColorStateList.valueOf(tema.ruta));
+        barra.setContentDescription("Brillo del reloj"); barra.setProgress((b < 0 ? 70 : b) / 10 - 1); nivel.setText(nombreBrillo(barra)); ajuste.addView(barra, new LinearLayout.LayoutParams(-1, dp(56)));
+        barra.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
+            @Override public void onProgressChanged(SeekBar s, int p, boolean u) { nivel.setText(nombreBrillo(s)); }
+            @Override public void onStartTrackingTouch(SeekBar s) { }
+            @Override public void onStopTrackingTouch(SeekBar s) { memoria().edit().putInt(Ajustes.BRILLO, porciento(s)).apply(); }
+        });
+        propio.setOnCheckedChangeListener((v, si) -> { ver(ajuste, !si); memoria().edit().putInt(Ajustes.BRILLO, si ? -1 : porciento(barra)).apply(); });
+        texto(c, 14, GRIS, false).setText("Solo cambia mientras AmazMaps está abierta en el reloj. Al salir vuelve el brillo de antes.");
+
+        seccion(c, "Música");
+        texto(c, 14, GRIS, false).setText("En el reloj, desliza a la derecha para controlar la música del teléfono y a la izquierda para volver al mapa.");
+        cancion = texto(c, 16, Color.WHITE, false); cancion.setPadding(0, dp(12), 0, 0);
+        ancho(c, "Permiso para el nombre", () -> new AlertDialog.Builder(this).setTitle("Nombre de la canción")
+                .setMessage("Android lo muestra solo a las apps con acceso a las notificaciones, un permiso amplio. AmazMaps lo usa únicamente para saber qué canción suena; no lee ni guarda tus notificaciones.\n\nEs opcional: los botones de la música funcionan sin él.")
+                .setNegativeButton("Cancelar", null).setPositiveButton("Abrir ajustes", (d, w) -> startActivity(new Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))).show());
+    }
+    private static int porciento(SeekBar s) { return (s.getProgress() + 1) * 10; }
+    private static String nombreBrillo(SeekBar s) { return "Brillo: " + porciento(s) + " %"; }
+
+    private void crearTrayectos() {
+        LinearLayout c = pagina(TRAYECTOS, "Trayectos");
         interruptor(c, "Guardar la velocidad", Trayectos.activado(this)).setOnCheckedChangeListener((v, si) -> {
             memoria().edit().putBoolean(Trayectos.AJUSTE, si).apply(); mostrar();
         });
@@ -197,24 +238,57 @@ public final class MainActivity extends Activity implements LocationListener {
             new AlertDialog.Builder(this).setTitle("¿Borrar todos los trayectos?").setMessage("No se pueden recuperar.")
                     .setNegativeButton("Cancelar", null).setPositiveButton("Borrar", (d, w) -> { Trayectos.borrar(this); listarTrayectos(); }).show();
         });
+    }
 
-        seccion(c, "Pruebas");
-        interruptor(c, "Simular el recorrido", simular).setOnCheckedChangeListener((v, si) -> { simular = si; mostrar(); });
+    private void crearDesarrollo() {
+        LinearLayout c = pagina(DESARROLLO, "Opciones de desarrollador");
+        seccion(c, "Voz");
+        ancho(c, "Probar la voz", () -> {
+            if (prueba == null) prueba = new Voz(this);
+            prueba.decir("En 300 metros, en la rotonda, toma la cuarta salida");
+            h.postDelayed(() -> { if (!prueba.problema.isEmpty()) mensaje(prueba.problema); }, 1500);
+        });
+
+        seccion(c, "Simulación");
+        simulacion = interruptor(c, "Simular el recorrido", simular); simulacion.setOnCheckedChangeListener((v, si) -> { simular = si; mostrar(); });
         texto(c, 14, GRIS, false).setText("El viaje avanza solo a 35 km/h, sin usar el GPS. Se apaga al cerrar la app.");
-        copiaReloj = new MapaView(this, tema); LinearLayout.LayoutParams pr = new LinearLayout.LayoutParams(-1, dp(300)); pr.topMargin = dp(16); c.addView(copiaReloj, pr);
-        datos = texto(c, 15, Color.WHITE, false); datos.setPadding(0, dp(16), 0, dp(4));
+
+        seccion(c, "Datos del viaje");
+        copiaReloj = new MapaView(this, tema); LinearLayout.LayoutParams pr = new LinearLayout.LayoutParams(-1, dp(300)); pr.topMargin = dp(8); c.addView(copiaReloj, pr);
+        datos = texto(c, 15, Color.WHITE, false); datos.setPadding(0, dp(8), 0, dp(4));
         ancho(c, "Copiar datos del viaje", () -> {
             getSystemService(ClipboardManager.class).setPrimaryClip(ClipData.newPlainText("datos", ViajeService.medidor.resumen())); mensaje("Datos copiados");
         });
 
-        seccion(c, "Teléfono");
+        seccion(c, "Batería");
         ancho(c, "Ajustes de batería", () -> startActivity(new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", getPackageName(), null))));
-        TextView a = texto(c, 12, GRIS, false); a.setPadding(0, dp(20), 0, 0);
-        a.setText("Mapa: OpenFreeMap © OpenMapTiles, datos de © OpenStreetMap. Rutas: Valhalla (FOSSGIS). Búsqueda: Photon y el localizador de Android.");
-        raiz.addView(config, new FrameLayout.LayoutParams(-1, -1)); ver(config, false);
     }
 
-    void configuracion(boolean si) { ocultarTeclado(); if (si) listarTrayectos(); ver(config, si); mostrar(); }
+    /** Una pagina de la configuracion, con su titulo y el boton de volver. */
+    private LinearLayout pagina(int n, String titulo) {
+        ScrollView s = new ScrollView(this); s.setSaveEnabled(false); LinearLayout c = columna(); c.setPadding(dp(20), dp(8), dp(20), dp(24)); s.addView(c);
+        LinearLayout f = fila(); f.addView(icono(R.drawable.ic_volver, "Volver", this::atras), new LinearLayout.LayoutParams(dp(48), dp(48)));
+        TextView t = texto(f, 22, Color.WHITE, true); t.setText(titulo); t.setPadding(dp(8), 0, 0, 0); c.addView(f);
+        paginas[n] = s; config.addView(s, new FrameLayout.LayoutParams(-1, -1)); ver(s, n == MENU); return c;
+    }
+
+    private View entrada(LinearLayout c, String titulo, String detalle, int destino) {
+        LinearLayout f = fila(); f.setBackground(tocable(tema.panel, 16)); f.setPadding(dp(16), dp(12), dp(16), dp(12)); f.setOnClickListener(v -> abrirPagina(destino));
+        LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(-1, -2); p.topMargin = dp(8); c.addView(f, p);
+        LinearLayout l = columna(); f.addView(l, new LinearLayout.LayoutParams(0, -2, 1));
+        texto(l, 18, Color.WHITE, false).setText(titulo); texto(l, 14, GRIS, false).setText(detalle);
+        ImageView i = new ImageView(this); i.setImageResource(R.drawable.ic_volver); i.setRotation(180); i.setColorFilter(GRIS); f.addView(i, new LinearLayout.LayoutParams(dp(24), dp(24))); return f;
+    }
+
+    void abrirPagina(int n) {
+        pagina = n; if (n == TRAYECTOS) listarTrayectos();
+        if (n != MENU) paginas[n].scrollTo(0, 0);
+        for (int i = 0; i < paginas.length; i++) ver(paginas[i], i == n);
+        mostrar();
+    }
+    private void atras() { if (pagina != MENU) abrirPagina(MENU); else configuracion(false); }
+
+    void configuracion(boolean si) { ocultarTeclado(); if (si) { paginas[MENU].scrollTo(0, 0); abrirPagina(MENU); } ver(config, si); mostrar(); }
 
     private void listarTrayectos() {
         trayectos.removeAllViews(); List<Trayectos.Trayecto> l = Trayectos.leer(this);
@@ -239,7 +313,7 @@ public final class MainActivity extends Activity implements LocationListener {
     }
 
     @Override public void onBackPressed() {
-        if (config.getVisibility() == View.VISIBLE) configuracion(false);
+        if (config.getVisibility() == View.VISIBLE) atras();
         else if (lugar != null && ViajeService.activo == null) cancelar();
         else if (resultados) buscador.setText("");
         else super.onBackPressed();
@@ -431,6 +505,7 @@ public final class MainActivity extends Activity implements LocationListener {
             if (lugar != null) { prevNombre.setText(lugar.detalle.isEmpty() ? lugar.nombre : lugar.nombre + ", " + lugar.detalle); if (ruta != null) aceptar.setText(textoAceptar()); }
             mapa.mostrar(ruta, lugar, false);
         } else enViaje(s);
+        cancion.setText(Musica.permitido(this) ? "El reloj muestra el nombre de la canción." : "El reloj no muestra el nombre de la canción.");
         String r = ViajeService.medidor.resumen(); datos.setText(r.isEmpty() ? "Aquí verás los datos de tu próximo viaje con el reloj." : r);
     }
 
@@ -458,7 +533,7 @@ public final class MainActivity extends Activity implements LocationListener {
         Velocidad v = s.velocidad; boolean hay = Trayectos.activado(this) && v.distancia() >= 50;
         ver(viajeVelocidad, hay); if (hay) viajeVelocidad.setText("Promedio " + Velocidad.kmh(v.promedio()) + "  ·  Máxima " + Velocidad.kmh(v.maxima()));
         ver(giro, guia); viajeResumen.setText(e); ver(copiaReloj, true);
-        if (config.getVisibility() == View.VISIBLE) copiaReloj.actualizar(s, ahora);
+        if (config.getVisibility() == View.VISIBLE && pagina == DESARROLLO) copiaReloj.actualizar(s, ahora);
     }
 
     // ---------- Piezas ----------
@@ -513,6 +588,6 @@ public final class MainActivity extends Activity implements LocationListener {
     @Override protected void onPause() { h.removeCallbacks(refresco); getSystemService(LocationManager.class).removeUpdates(this); mapa.vista.onPause(); super.onPause(); }
     @Override protected void onStop() { Enlace.cerrar(this); mapa.vista.onStop(); super.onStop(); }
     @Override public void onLowMemory() { super.onLowMemory(); mapa.vista.onLowMemory(); }
-    @Override protected void onSaveInstanceState(Bundle b) { super.onSaveInstanceState(b); mapa.vista.onSaveInstanceState(b); if (config.getVisibility() == View.VISIBLE) b.putInt(ABIERTA, config.getScrollY()); }
+    @Override protected void onSaveInstanceState(Bundle b) { super.onSaveInstanceState(b); mapa.vista.onSaveInstanceState(b); if (config.getVisibility() == View.VISIBLE) { b.putInt(PAGINA, pagina); b.putInt(ABIERTA, paginas[pagina].getScrollY()); } }
     @Override protected void onDestroy() { if (prueba != null) prueba.cerrar(); red.shutdownNow(); h.removeCallbacksAndMessages(null); mapa.vista.onDestroy(); super.onDestroy(); }
 }

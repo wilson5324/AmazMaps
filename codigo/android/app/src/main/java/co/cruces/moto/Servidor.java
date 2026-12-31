@@ -22,6 +22,7 @@ final class Servidor {
         String posicion(Map<String, String> medidas);
         String mapa(Map<String, String> datos);
         String terminar(Map<String, String> datos);
+        String musica(Map<String, String> datos);
     }
     private final Fuente fuente;
     private final ServerSocket socket;
@@ -63,6 +64,7 @@ final class Servidor {
             if ("/pos".equals(u.getPath())) responder(s, 200, "application/json", fuente.posicion(parametros(u.getRawQuery())).getBytes(StandardCharsets.UTF_8));
             else if ("/mapa".equals(u.getPath())) responder(s, 200, "application/json", fuente.mapa(parametros(u.getRawQuery())).getBytes(StandardCharsets.UTF_8));
             else if ("/terminar".equals(u.getPath())) responder(s, 200, "application/json", fuente.terminar(parametros(u.getRawQuery())).getBytes(StandardCharsets.UTF_8));
+            else if ("/musica".equals(u.getPath())) responder(s, 200, "application/json", fuente.musica(parametros(u.getRawQuery())).getBytes(StandardCharsets.UTF_8));
             else responder(s, 404, "text/plain", new byte[0]);
         } catch (IOException | RuntimeException e) { /* peticion rota: se descarta */ }
     }

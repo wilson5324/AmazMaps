@@ -31,7 +31,9 @@ public class CrucesTest {
         m.mover(4.609, -74.0911, 10, 5, 9000); m.mover(4.609, -74.0911, 10, 5, 10000); assertTrue(m.llego());
     }
     @Test public void ajustesParaElReloj() throws Exception {
-        JSONObject o = new JSONObject(Ajustes.agregar("{\"e\":\"sin_ruta\"}", 30, Tema.VICE));
+        JSONObject o = new JSONObject(Ajustes.agregar("{\"e\":\"sin_ruta\"}", 30, Tema.VICE, 70, Musica.json(true, "Canción \"A\"", "x".repeat(90), 40)));
+        assertEquals(70, o.getInt("b")); JSONObject m = o.getJSONObject("mu"); assertEquals("Canción \"A\"", m.getString("t")); assertEquals(60, m.getString("a").length()); assertEquals(1, m.getInt("p")); assertEquals(40, m.getInt("v"));
+        assertFalse(new JSONObject(Ajustes.agregar("{\"e\":\"sin_ruta\"}", 0, Tema.CLASICO, -1, null)).has("mu"));
         assertEquals("sin_ruta", o.getString("e")); assertEquals(30, o.getInt("s")); assertEquals("vice", o.getString("m"));
         assertSame(Tema.CLASICO, Tema.de("")); assertSame(Tema.VICE, Tema.de("vice")); assertSame(Tema.CLASICO, Tema.de("otro"));
         assertEquals("15 segundos", Ajustes.nombre(15)); assertEquals("1 minuto", Ajustes.nombre(60)); assertEquals("5 minutos", Ajustes.nombre(300)); assertEquals("Siempre encendida", Ajustes.nombre(0));
@@ -55,9 +57,11 @@ public class CrucesTest {
             public String posicion(java.util.Map<String, String> m) { return "pos" + m.get("v"); }
             public String mapa(java.util.Map<String, String> m) { return "mapa ª" + (m.containsKey("reloj") ? m.get("reloj") : ""); }
             public String terminar(java.util.Map<String, String> m) { return "fin" + m.get("k"); }
+            public String musica(java.util.Map<String, String> m) { return "mus" + m.get("a"); }
         }, 0);
         try {
             String u = "http://127.0.0.1:" + s.puerto();
+            assertEquals("musplay", new String(Red.pedir(u + "/musica?a=play", null), "UTF-8"));
             assertEquals("pos7", new String(Red.pedir(u + "/pos?v=7", null), "UTF-8")); assertEquals("finab", new String(Red.pedir(u + "/terminar?k=ab", null), "UTF-8")); assertEquals("mapa ª", new String(Red.pedir(u + "/mapa", null), "UTF-8")); assertEquals("mapa ªbip5", new String(Red.pedir(u + "/mapa?reloj=bip5", null), "UTF-8"));
         } finally { s.cerrar(); }
     }

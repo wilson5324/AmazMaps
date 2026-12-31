@@ -1,6 +1,10 @@
-import { createWidget, widget, prop, event, align, text_style } from '@zos/ui'
+import { createWidget, deleteWidget, widget, prop, event, align, text_style } from '@zos/ui'
 import { Screen, Vibrator } from '@zos/sensor'
-import { setPageBrightTime, resetPageBrightTime, pauseDropWristScreenOff, resetDropWristScreenOff, setWakeUpRelaunch } from '@zos/display'
+import {
+  setPageBrightTime, resetPageBrightTime, pauseDropWristScreenOff, resetDropWristScreenOff, setWakeUpRelaunch,
+  getBrightness, setBrightness, getAutoBrightness, setAutoBrightness
+} from '@zos/display'
+import { onGesture, offGesture, GESTURE_LEFT, GESTURE_RIGHT } from '@zos/interaction'
 import { connectStatus } from '@zos/ble'
 import { BasePage } from '@zeppos/zml/base-page'
 
@@ -49,6 +53,10 @@ Page(BasePage({
     this.clave = null // identifica el viaje en curso
     this.terminado = null
     this.vibrador = new Vibrator()
+    this.brillo = -1
+    this.brilloAntes = null
+    this.musica = null // el control de musica, mientras se ve
+    onGesture({ callback: (gesto) => this.deslizar(gesto) })
     setWakeUpRelaunch({ relaunch: true })
     this.encender(PANTALLA)
 
@@ -109,11 +117,29 @@ Page(BasePage({
     this.ciclo()
   },
 
-  // Lo que elegiste en el telefono: s, segundos de pantalla (0: siempre); m, tema. La app anterior no los envia
-  ajustar({ s = 0, m }) {
+  // Lo que elegiste en el telefono: s, segundos de pantalla (0: siempre); m, tema; b, brillo. La app anterior no los envia
+  ajustar({ s = 0, m, b = -1 }) {
     if (s !== this.segundos) this.encender(s)
+    if (b !== this.brillo) this.ponerBrillo(b)
     const tema = TEMAS[m] || TEMAS.clasico
     if (tema !== this.tema) this.ponerTema(tema)
+  },
+
+  // De 10 a 100, o -1 para usar el del reloj. Al salir se devuelve el que tenia
+  ponerBrillo(b) {
+    this.brillo = b
+    if (b < 0) return this.devolverBrillo()
+    if (!this.brilloAntes) this.brilloAntes = { auto: getAutoBrightness(), nivel: getBrightness() }
+    setAutoBrightness({ autoBright: false })
+    setBrightness({ brightness: b })
+  },
+
+  devolverBrillo() {
+    const antes = this.brilloAntes
+    if (!antes) return
+    this.brilloAntes = null
+    setBrightness({ brightness: antes.nivel })
+    setAutoBrightness({ autoBright: antes.auto })
   },
 
   // Bajar la muñeca no la apaga antes de tiempo. Al levantarla, el sistema la enciende y vuelve a esta pagina
@@ -131,6 +157,12 @@ Page(BasePage({
     this.icono.setProperty(prop.MORE, { src: tema.dir + 'cruces.png' })
     this.limpiar()
     this.proximoMapa = 0
+    this.conectado = null // vuelve a pintar el icono del telefono con el color del tema
+    this.verConexion()
+    if (this.musica) {
+      this.cerrarMusica()
+      this.abrirMusica()
+    }
   },
 
   limpiar() {
@@ -181,10 +213,10 @@ Page(BasePage({
   // Bluetooth entre el reloj y el telefono, aunque AmazMaps no este abierta en el telefono
   verConexion() {
     const si = !!connectStatus()
-    this.escribir(this.conexionTexto, si ? 'Teléfono conectado' : 'Teléfono desconectado', si ? VERDE : ROJO)
+    this.escribir(this.conexionTexto, si ? 'Teléfono conectado' : 'Teléfono desconectado', si ? ACENTO : ROJO)
     if (si === this.conectado) return
     this.conectado = si
-    this.conexion.setProperty(prop.MORE, { src: si ? 'telefono_si.png' : 'telefono_no.png' })
+    this.conexion.setProperty(prop.MORE, { src: si ? this.tema.dir + 'telefono_si.png' : 'telefono_no.png' })
   },
 
   // Una peticion a la vez; la siguiente sale un segundo despues de la anterior
@@ -194,7 +226,7 @@ Page(BasePage({
     const cruce = this.tiempoMapa
     const v = this.mapaId
     try {
-      const r = await this.pedir({ method: 'pos', params: { v, viaje: this.viaje, cruce } }, { timeout: 4000 })
+      const r = await this.pedir({ method: 'pos', params: { v, viaje: this.viaje, cruce, mu: this.musica ? 1 : 0 } }, { timeout: 4000 })
       if (!this.viva) return
       if (!r || r.error || !r.e) throw new Error('telefono')
       this.viaje = Date.now() - salida
@@ -206,6 +238,7 @@ Page(BasePage({
       this.viaje = -1
       const cerrada = e && e.message === 'telefono'
       if (Date.now() - this.recibido > SIN_SENAL) {
+        this.verMusica(null)
         this.sinViaje()
         this.avisar(cerrada ? ABRE : ['SIN SEÑAL', 'Reconectando con el teléfono.', ROJO])
       }
@@ -221,6 +254,7 @@ Page(BasePage({
 
   pintar(r, v) {
     this.ajustar(r)
+    if (r.mu) this.verMusica(r.mu)
     if (r.k && r.k === this.terminado) return // respuesta atrasada del viaje que acabas de terminar
     this.terminado = null
     this.clave = r.k
@@ -228,10 +262,10 @@ Page(BasePage({
     else if (this.dialogo.visible !== true) this.ver(this.boton, true)
     if (r.e === 'llego' && this.aviso !== 'llego') {
       this.aviso = 'llego'
-      this.vibrar()
+      this.avisarCruce()
     }
     if (ESPERA[r.e]) return this.avisar(ESPERA[r.e])
-    if (typeof this.aviso === 'number' && r.av > this.aviso) this.vibrar()
+    if (typeof this.aviso === 'number' && r.av > this.aviso) this.avisarCruce()
     this.aviso = r.av
 
     this.ver(this.tarjeta, false)
@@ -279,7 +313,7 @@ Page(BasePage({
   },
 
   preguntar() {
-    if (!this.clave || this.dialogo.visible === true) return
+    if (!this.clave || this.dialogo.visible === true || this.musica) return
     this.ver(this.boton, false)
     this.ver(this.dialogo, true)
     this.cierre = setTimeout(() => { if (this.viva) this.cerrarPregunta() }, PREGUNTA)
@@ -336,6 +370,85 @@ Page(BasePage({
     c.drawRect({ x1: 0, y1: FRANJA_PIE, x2: 480, y2: FRANJA_PIE + 3, color: t.linea })
   },
 
+  abrirMusica() {
+    if (this.musica) return
+    this.cerrarPregunta()
+    this.encender(this.segundos)
+    const piezas = []
+    const crear = (tipo, opciones) => {
+      const w = createWidget(tipo, opciones)
+      piezas.push(w)
+      return w
+    }
+    const texto = (x, y, w, h, tam, color, text) => crear(widget.TEXT, {
+      x, y, w, h, text, text_size: tam, color, align_h: align.CENTER_H, align_v: align.CENTER_V, text_style: text_style.ELLIPSIS
+    })
+    const boton = (x, y, src, accion) => {
+      const b = crear(widget.IMG, { x, y, w: 112, h: 112, src })
+      b.addEventListener(event.CLICK_UP, () => this.mandar(accion))
+      return b
+    }
+    crear(widget.FILL_RECT, { x: 0, y: 0, w: 480, h: 480, radius: 0, color: this.tema.fondo })
+    texto(70, 34, 340, 40, 24, this.tema.ruta, 'Música')
+    const titulo = texto(70, 84, 340, 52, 32, BLANCO, 'Música del teléfono')
+    const artista = texto(70, 136, 340, 40, 24, TENUE, 'Cargando')
+    boton(44, 188, 'm_ant.png', 'ant')
+    const src = this.tema.dir + 'm_play.png'
+    const play = boton(184, 188, src, 'play')
+    boton(324, 188, 'm_sig.png', 'sig')
+    boton(92, 302, 'm_menos.png', 'menos')
+    const volumen = texto(204, 302, 72, 112, 24, TENUE, '')
+    boton(276, 302, 'm_mas.png', 'mas')
+    const volver = texto(120, 412, 240, 46, 24, BLANCO, 'Volver al mapa')
+    volver.addEventListener(event.CLICK_UP, () => this.cerrarMusica())
+    this.musica = { piezas, titulo, artista, volumen, play, src }
+    this.mandar('')
+  },
+
+  cerrarMusica() {
+    if (!this.musica) return
+    const piezas = this.musica.piezas
+    this.musica = null
+    while (piezas.length) deleteWidget(piezas.pop())
+  },
+
+  // La orden vacia solo pregunta que suena
+  async mandar(a) {
+    try {
+      const m = await this.pedir({ method: 'musica', params: { a } }, { timeout: 4000 })
+      if (this.viva) this.verMusica(m && m.v !== undefined ? m : null)
+    } catch (e) {
+      if (this.viva) this.verMusica(null)
+    }
+  },
+
+  // m: p, si suena; t, cancion; a, artista; v, volumen. null: el telefono no responde
+  verMusica(m) {
+    const panel = this.musica
+    if (!panel) return
+    this.escribir(panel.titulo, !m ? 'Sin conexión' : m.t || 'Música del teléfono', BLANCO)
+    this.escribir(panel.artista, !m ? 'Abre AmazMaps en el teléfono' : m.a || (m.p ? 'Sonando' : 'En pausa'), TENUE)
+    this.escribir(panel.volumen, m ? `${m.v}%` : '', TENUE)
+    const src = this.tema.dir + (m && m.p ? 'm_pausa.png' : 'm_play.png')
+    if (src === panel.src) return
+    panel.src = src
+    panel.play.setProperty(prop.MORE, { src })
+  },
+
+  // A la derecha, la musica; a la izquierda, de vuelta al mapa. true: el sistema no cierra la app con ese gesto
+  deslizar(gesto) {
+    if (gesto === GESTURE_RIGHT) this.abrirMusica()
+    else if (gesto === GESTURE_LEFT && this.musica) this.cerrarMusica()
+    else return false
+    return true
+  },
+
+  // Al acercarte a un cruce vuelve el mapa, aunque estes en la musica
+  avisarCruce() {
+    this.cerrarMusica()
+    this.vibrar()
+  },
+
   // Cuatro pulsos cortos seguidos
   vibrar() {
     const { STRONG_SHORT, PAUSE } = this.vibrador.getType()
@@ -351,6 +464,8 @@ Page(BasePage({
     clearTimeout(this.cierre)
     this.vibrador.stop()
     this.pantalla.offChange(this.alEncender)
+    offGesture()
+    this.devolverBrillo()
     resetPageBrightTime()
     resetDropWristScreenOff()
   }

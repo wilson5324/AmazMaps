@@ -48,19 +48,38 @@ d.ellipse((2*K, 2*K, 62*K, 62*K), fill=(229, 57, 53, 255))
 for a, b in (((22, 22), (42, 42)), ((42, 22), (22, 42))): trazo(d, [a, b], 6, (255, 255, 255, 255))
 guardar(im, 64, 'terminar')
 
-for nombre, c in (('telefono_si', VERDE), ('telefono_no', (255, 82, 82, 255))):  # conexion con el telefono
+def telefono(nombre, c):                                  # conexion con el telefono
     im, d = lienzo(36)
     d.rounded_rectangle((9*K, 3*K, 27*K, 33*K), 4*K, fill=c); d.rectangle((12*K, 7*K, 24*K, 26*K), fill=(0, 0, 0, 255)); d.ellipse((16.5*K, 28*K, 19.5*K, 31*K), fill=(0, 0, 0, 255))
     if nombre == 'telefono_no': trazo(d, [(5, 5), (31, 31)], 7, (0, 0, 0, 255)); trazo(d, [(5, 5), (31, 31)], 3, c)
     guardar(im, 36, nombre)
+telefono('telefono_no', (255, 82, 82, 255))
+
+# Control de musica. Borde transparente: zona de toque para usarlo con guantes
+BLANCO = (255, 255, 255, 255)
+def forma(d, p, c): d.polygon([(x*K, y*K) for x, y in p], fill=c)
+def reproducir():
+    for nombre in ('m_play', 'm_pausa'):
+        im, d = lienzo(112); d.ellipse((8*K, 8*K, 104*K, 104*K), fill=VERDE)
+        if nombre == 'm_play': forma(d, ((44, 34), (44, 78), (80, 56)), (0, 0, 0, 255))
+        else: [d.rounded_rectangle((x*K, 36*K, (x+12)*K, 76*K), 3*K, fill=(0, 0, 0, 255)) for x in (38, 62)]
+        guardar(im, 112, nombre)
+im, d = lienzo(112)
+for x in (32, 54): forma(d, ((x, 36), (x, 76), (x+24, 56)), BLANCO)
+d.rectangle((78*K, 36*K, 83*K, 76*K), fill=BLANCO); guardar(im, 112, 'm_sig'); guardar(im.transpose(Image.FLIP_LEFT_RIGHT), 112, 'm_ant')
+for nombre in ('m_mas', 'm_menos'):
+    im, d = lienzo(112); forma(d, ((26, 48), (36, 48), (50, 36), (50, 76), (36, 64), (26, 64)), BLANCO); trazo(d, [(64, 56), (86, 56)], 6, BLANCO)
+    if nombre == 'm_mas': trazo(d, [(75, 45), (75, 67)], 6, BLANCO)
+    guardar(im, 112, nombre)
 
 def icono(n, nombre):                                     # una glorieta con su salida resaltada, igual que en el telefono
     im, d = lienzo(n); q = n/48; e = lambda p: [(x*q, y*q) for x, y in p]
     d.ellipse((0, 0, n*K-1, n*K-1), fill=(30, 35, 43, 255))
     trazo(d, e(arco(24, 23, 8, 0, 360)), 4*q, GRIS); trazo(d, e([(24, 15), (24, 7)]), 4*q, GRIS); trazo(d, e([(16, 23), (8, 23)]), 4*q, GRIS)
     trazo(d, e([(24, 41), (24, 31)] + arco(24, 23, 8, 180, 90) + [(37, 23)]), 4*q, VERDE); punta(d, 37*q, 23*q, 90, 5*q); guardar(im, n, nombre)
-indicaciones(); icono(88, 'cruces')
+def del_tema(): indicaciones(); icono(88, 'cruces'); telefono('telefono_si', VERDE); reproducir()
+del_tema()
 icono(Image.open(os.path.join(SAL, 'icon.png')).size[0], 'icon')
 
 TEMA, VERDE = 'vice', (255, 79, 163, 255); GRIS = (166, 152, 214, 255)   # tema Vice
-os.makedirs(os.path.join(SAL, TEMA), exist_ok=True); indicaciones(); icono(88, 'cruces')
+os.makedirs(os.path.join(SAL, TEMA), exist_ok=True); del_tema()
