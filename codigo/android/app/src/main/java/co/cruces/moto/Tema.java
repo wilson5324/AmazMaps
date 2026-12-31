@@ -3,7 +3,7 @@ package co.cruces.moto;
 /** Colores de la app. El reloj tiene los mismos temas, con el mismo id, en page/index.js. */
 final class Tema {
     static final Tema CLASICO = new Tema("clasico", "Clásico");
-    static final Tema VICE = new Tema("vice", "Vice, inspirado en GTA 6");
+    static final Tema VICE = new Tema("vice", "Vice");
     static final Tema[] TODOS = {CLASICO, VICE};
     static {
         CLASICO.reloj(0xFF000000, 0xFF3C404A, 0xFF787E8A, 0xFF000000, 0xFF00E676, 0xFF000000, 0xFF3C404A);

@@ -7,9 +7,9 @@ QUÉ HAY AQUÍ
   imagenes       Cómo se ven.
 
 INSTALAR EN EL TELÉFONO
-  1. Copia instaladores\Cruces-telefono-0.7.0.apk al teléfono y ábrelo.
+  1. Copia instaladores\AmazMaps-telefono-1.0.0.apk al teléfono y ábrelo.
   2. Permite instalar desde ese origen si lo pide.
-  3. Abre AmazMaps (en la 0.7.0 aún se llama Cruces) y acepta la ubicación precisa y las notificaciones.
+  3. Abre AmazMaps y acepta la ubicación precisa y las notificaciones.
   Necesita Android 8.1 o superior, de 64 bits (arm64).
 
 INSTALAR EN EL RELOJ

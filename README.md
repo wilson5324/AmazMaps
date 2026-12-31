@@ -1,5 +1,7 @@
 # AmazMaps
 
+<img src="imagenes/icono.png" alt="Icono de AmazMaps" width="96">
+
 Mapa de cruces y rotondas en el reloj, para ir en moto.
 
 ![Vista previa en el Active Max](imagenes/vista_previa.png)
@@ -10,7 +12,7 @@ La app del teléfono calcula la ruta y prepara el mapa; la app del reloj lo pide
 
 En el teléfono, en **Configuración**:
 
-- **Tema:** Clásico o Vice, inspirado en el mapa de GTA 6. Cambia los colores del teléfono y del reloj.
+- **Tema:** Clásico o Vice. Cambia los colores del teléfono y del reloj.
 - **Ajustes del reloj:** tiempo de pantalla encendida (15 segundos, 30 segundos, 1 minuto, 5 minutos o siempre), brillo y permiso para ver el nombre de la canción. Los cambios llegan al reloj en un segundo.
 - **Trayectos:** velocidad promedio y máxima de cada viaje.
 - **Modo desarrollador:** muestra un menú con la prueba de voz, la simulación del recorrido, los datos del viaje y los ajustes de batería.
@@ -34,7 +36,7 @@ Funciona con AmazMaps abierta en el teléfono o con un viaje en marcha. Para ver
 | `codigo/reloj-bip5/` | App del Amazfit Bip 5 |
 | `codigo/herramientas/` | Iconos, vistas previas y pruebas simuladas de los relojes |
 | `imagenes/` | Cómo se ven |
-| `instaladores/` | APK del teléfono (0.7.0, anterior a los temas) y respaldo de los paquetes de los relojes |
+| `instaladores/` | APK del teléfono (1.0.0; el 0.7.0 es la versión antigua) y respaldo de los paquetes de los relojes |
 
 ## Requisitos
 
@@ -47,7 +49,7 @@ Gradle busca Android en la variable `ANDROID_HOME`, o en `sdk.dir` dentro de `co
 
 ## App del teléfono
 
-Las opciones de arriba necesitan la 0.9.0, que hay que compilar. Para usar la 0.7.0 sin compilar, copia el APK de `instaladores/` al teléfono, ábrelo y acepta la ubicación precisa y las notificaciones.
+Para usarla sin compilar, copia `instaladores/AmazMaps-telefono-1.0.0.apk` al teléfono, ábrelo y acepta la ubicación precisa y las notificaciones.
 
 Para compilarla y pasar las pruebas, desde `codigo/android`:
 
