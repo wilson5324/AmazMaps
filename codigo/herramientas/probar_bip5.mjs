@@ -19,10 +19,10 @@ const fetch = async ({ url }) => {
   else if (u.pathname === '/musica') r = ordenar(u.searchParams.get('a'))
   else if (modo === 'sin_ruta') r = u.pathname === '/mapa' ? { id: -1 } : { e: 'sin_ruta' }
   else if (u.pathname === '/mapa') { if (u.searchParams.get('reloj') !== 'bip5') throw Error('mapa de otro reloj'); n++; r = { ...datos[n % datos.length].mapa, id: ++id } }
-  else r = { ...d.pos, e: modo === 'ok' ? d.pos.e : modo, k, n: +u.searchParams.get('v') === id ? 0 : 1 }
+  else r = { ...d.pos, e: modo === 'ok' ? d.pos.e : modo, k, ...(sinCruces && { av: 0 }), n: +u.searchParams.get('v') === id ? 0 : 1 }
   return { status: 200, body: JSON.stringify(u.pathname === '/pos' ? { ...r, ...ajustes, ...(u.searchParams.get('mu') === '1' ? { mu: ordenar('') } : {}) } : r) }
 }
-let sonido = { p: 0, t: '', a: '', v: 40 }, ordenes = []
+let sinCruces = false, sonido = { p: 0, t: '', a: '', v: 40 }, ordenes = []
 const ordenar = (a) => { if (a) ordenes.push(a); if (a === 'play') sonido.p = 1 - sonido.p; if (a === 'mas') sonido.v += 10; return { ...sonido } }
 const luz = { nivel: 55, auto: true }; let gesto = null
 // Bluetooth
@@ -73,7 +73,8 @@ ajustes = { s: 60, m: 'vice' }; await esperar(8000); foto('vice'); todas((s) => 
 await esperar(60000); foto('vice2'); pagina.xMapa[0].toque(); foto('vice_pregunta'); pagina.cerrarPregunta()
 modo = 'llego'; await esperar(3000); foto('vice_llego'); modo = 'ok'; await esperar(8000)
 { const c = brillo.length; salto += 60000; await esperar(8000); exige(brillo.length === c + 1 && pagina.tarjeta.visible === false, 'al volver a encenderse cuenta otra vez') }
-// Icono del telefono, brillo y musica
+// Icono del telefono, brillo y musica. Sin avisos de cruce, que cierran la musica a proposito
+sinCruces = true
 ajustes = { s: 15, m: 'vice', b: 70 }; await esperar(8000); exige(pagina.conexiones[1].src === 'vice/telefono_si.png', 'icono del telefono en vice'); exige(luz.nivel === 70 && !luz.auto, 'brillo 70')
 exige(pagina.deslizar('GESTURE_UP') === false && gesto('GESTURE_RIGHT') === true && pagina.musica, 'abre la musica'); { const c = pagina.musica; gesto('GESTURE_RIGHT'); exige(pagina.musica === c, 'no se abre dos veces') }
 await esperar(3000); exige(pagina.musica.titulo.text === 'Música del teléfono' && pagina.musica.artista.text === 'En pausa', 'sin permiso para la cancion')
@@ -84,7 +85,7 @@ await esperar(2500); exige(ordenes.join() === 'play,sig,ant,mas,menos', 'ordenes
 ajustes = { s: 15, m: 'clasico', b: -1 }; await esperar(4000); foto('musica2'); exige(pagina.musica.play.src === 'm_pausa.png' && pagina.conexiones[1].src === 'telefono_si.png', 'cambia de tema con la musica'); exige(luz.nivel === 55 && luz.auto, 'devuelve el brillo')
 { const n = vivos.length; gesto('GESTURE_LEFT'); exige(!pagina.musica && vivos.length === n - 11, 'vuelve al mapa') }
 gesto('GESTURE_RIGHT'); vivos.find((w) => w.text === 'Volver al mapa').toque(); exige(!pagina.musica, 'boton de volver')
-gesto('GESTURE_RIGHT'); pagina.aviso = -5; await esperar(3000); exige(!pagina.musica, 'en el cruce vuelve el mapa')
+gesto('GESTURE_RIGHT'); pagina.aviso = -5; await esperar(3000); exige(!pagina.musica, 'en el cruce vuelve el mapa'); sinCruces = false
 ajustes = { s: 15, m: 'clasico', b: 30 }; await esperar(5000); exige(luz.nivel === 30, 'brillo 30')
 ajustes = {}; await esperar(8000); exige(luz.nivel === 55 && luz.auto, 'sin brillo del telefono'); todas((s) => s.startsWith('c/'), 'vuelve al clasico'); exige(brillo.at(-1) === 4 * 3600000, 'telefono sin actualizar: como antes'); ajustes = { s: 15, m: 'clasico' }
 cortado = true; await esperar(12000); foto('sin_senal'); exige(ver() === 'SIN SEÑAL' && pagina.usadas === 0, 'corte')

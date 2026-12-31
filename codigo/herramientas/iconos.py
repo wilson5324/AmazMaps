@@ -72,14 +72,19 @@ for nombre in ('m_mas', 'm_menos'):
     if nombre == 'm_mas': trazo(d, [(75, 45), (75, 67)], 6, BLANCO)
     guardar(im, 112, nombre)
 
-def icono(n, nombre):                                     # una glorieta con su salida resaltada, igual que en el telefono
-    im, d = lienzo(n); q = n/48; e = lambda p: [(x*q, y*q) for x, y in p]
-    d.ellipse((0, 0, n*K-1, n*K-1), fill=(30, 35, 43, 255))
-    trazo(d, e(arco(24, 23, 8, 0, 360)), 4*q, GRIS); trazo(d, e([(24, 15), (24, 7)]), 4*q, GRIS); trazo(d, e([(16, 23), (8, 23)]), 4*q, GRIS)
-    trazo(d, e([(24, 41), (24, 31)] + arco(24, 23, 8, 180, 90) + [(37, 23)]), 4*q, VERDE); punta(d, 37*q, 23*q, 90, 5*q); guardar(im, n, nombre)
-def del_tema(): indicaciones(); icono(88, 'cruces'); telefono('telefono_si', VERDE); reproducir()
+def icono(n, nombre, fondo):                              # marcador con la glorieta, igual que en el telefono (100 x 100)
+    W = 1000; im = Image.new('RGBA', (W, W)); d = ImageDraw.Draw(im); e = lambda p: [(x*10, y*10) for x, y in p]; NOCHE = (15, 20, 27, 255); BLANCO = (255, 255, 255, 255)
+    for y in range(W): d.line((0, y, W, y), fill=tuple(round(a + (b-a)*y/W) for a, b in zip(*fondo)) + (255,))
+    circulo = lambda x, y, r, c: d.ellipse(e(((x-r, y-r), (x+r, y+r))), fill=c)
+    circulo(50, 42, 25, NOCHE); d.polygon(e(((30.19, 57.25), (69.81, 57.25), (50, 83))), fill=NOCHE)
+    circulo(50, 42, 12.5, (120, 130, 143, 255)); circulo(50, 42, 7.5, NOCHE)
+    d.arc((372, 292, 628, 548), 0, 90, fill=BLANCO, width=55); d.line(e(((50, 52), (50, 62))), fill=BLANCO, width=55); [circulo(x, y, 2.75, BLANCO) for x, y in ((50, 62), (50, 52), (60, 42))]
+    d.polygon(e(((69.5, 42), (60.1, 35.8), (60.1, 48.2))), fill=BLANCO); d.line(e(((60, 42), (63, 42))), fill=BLANCO, width=55)
+    m = Image.new('L', (W, W)); ImageDraw.Draw(m).ellipse((0, 0, W-1, W-1), fill=255); im.putalpha(m); im.resize((n, n), Image.LANCZOS).save(os.path.join(SAL, TEMA, nombre + '.png'))
+FONDO = ((0, 240, 130), (0, 176, 112))
+def del_tema(): indicaciones(); icono(88, 'cruces', FONDO); telefono('telefono_si', VERDE); reproducir()
 del_tema()
-icono(Image.open(os.path.join(SAL, 'icon.png')).size[0], 'icon')
+icono(Image.open(os.path.join(SAL, 'icon.png')).size[0], 'icon', FONDO)
 
-TEMA, VERDE = 'vice', (255, 79, 163, 255); GRIS = (166, 152, 214, 255)   # tema Vice
+TEMA, VERDE, FONDO = 'vice', (255, 79, 163, 255), ((255, 110, 180), (200, 50, 140)); GRIS = (166, 152, 214, 255)   # tema Vice
 os.makedirs(os.path.join(SAL, TEMA), exist_ok=True); del_tema()

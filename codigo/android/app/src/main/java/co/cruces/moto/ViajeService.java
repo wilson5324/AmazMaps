@@ -53,7 +53,7 @@ public final class ViajeService extends Service implements LocationListener {
         nm.createNotificationChannel(new NotificationChannel(CANAL, "Viaje en curso", NotificationManager.IMPORTANCE_LOW));
         PendingIntent abrir = PendingIntent.getActivity(this, 0, new Intent(this, MainActivity.class), PendingIntent.FLAG_IMMUTABLE);
         PendingIntent parar = PendingIntent.getService(this, 1, new Intent(this, ViajeService.class).setAction(PARAR), PendingIntent.FLAG_IMMUTABLE);
-        Notification n = new Notification.Builder(this, CANAL).setSmallIcon(R.drawable.icono).setOngoing(true)
+        Notification n = new Notification.Builder(this, CANAL).setSmallIcon(R.drawable.ic_aviso).setOngoing(true)
                 .setContentTitle((simulado ? "Simulando viaje a " : "Viaje a ") + nombre).setContentIntent(abrir)
                 .addAction(new Notification.Action.Builder(null, "Terminar", parar).build()).build();
         try {

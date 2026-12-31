@@ -17,10 +17,10 @@ const request = async ({ method, params }) => {
   if (method === 'mapa') { if (modo !== 'ok') return { id: -1 }; n++; return { ...datos[n % datos.length].mapa, id: ++id } }
   const mu = params.mu ? { mu: ordenar('') } : {}
   if (modo !== 'ok') return { e: modo, ...ajustes, ...mu }
-  return { ...datos[n % datos.length].pos, k: clave, n: params.v === id ? 0 : 1, ...ajustes, ...mu }
+  return { ...datos[n % datos.length].pos, k: clave, ...(sinCruces && { av: 0 }), n: params.v === id ? 0 : 1, ...ajustes, ...mu }
 }
 
-let sonido = { p: 0, t: '', a: '', v: 40 }, ordenes = []
+let sinCruces = false, sonido = { p: 0, t: '', a: '', v: 40 }, ordenes = []
 const ordenar = (a) => { if (a) ordenes.push(a); if (a === 'play') sonido.p = 1 - sonido.p; if (a === 'mas') sonido.v += 10; return { ...sonido } }
 
 // Reloj
@@ -61,7 +61,8 @@ ajustes = { s: 15, m: 'vice' }; await esperar(3000); exige(brillo.at(-1) === 150
 // La pantalla se apaga y se enciende con la app viva: cuenta otra vez y pide un mapa nuevo, sin mostrar "sin señal"
 let c = brillo.length; const antes = id; encendida = 2; alCambiar(); exige(brillo.length === c, 'al apagar no la enciende'); salto += 60000; encendida = 1; alCambiar()
 exige(brillo.length === c + 1 && brillo.at(-1) === 15000, 'al encender cuenta otra vez'); await esperar(3000); exige(id > antes && pagina.tarjeta.visible === false, 'mapa nuevo al encender')
-// Icono del telefono, brillo y musica
+// Icono del telefono, brillo y musica. Sin avisos de cruce, que cierran la musica a proposito
+sinCruces = true
 ajustes = { s: 15, m: 'vice', b: 70 }; await esperar(8000); exige(pagina.conexion.src === 'vice/telefono_si.png', 'icono del telefono en vice'); exige(luz.nivel === 70 && !luz.auto, 'brillo 70')
 exige(pagina.deslizar('GESTURE_UP') === false && gesto('GESTURE_RIGHT') === true && pagina.musica, 'abre la musica'); { const c = pagina.musica; gesto('GESTURE_RIGHT'); exige(pagina.musica === c, 'no se abre dos veces') }
 await esperar(3000); exige(pagina.musica.titulo.text === 'Música del teléfono' && pagina.musica.artista.text === 'En pausa', 'sin permiso para la cancion')
@@ -72,7 +73,7 @@ await esperar(2500); exige(ordenes.join() === 'play,sig,ant,mas,menos', 'ordenes
 ajustes = { s: 15, m: 'clasico', b: -1 }; await esperar(4000); foto('musica2'); exige(pagina.musica.play.src === 'm_pausa.png' && pagina.conexion.src === 'telefono_si.png', 'cambia de tema con la musica'); exige(luz.nivel === 55 && luz.auto, 'devuelve el brillo')
 { const n = vivos.length; gesto('GESTURE_LEFT'); exige(!pagina.musica && vivos.length === n - 11, 'vuelve al mapa') }
 gesto('GESTURE_RIGHT'); vivos.find((w) => w.text === 'Volver al mapa').toque(); exige(!pagina.musica, 'boton de volver')
-gesto('GESTURE_RIGHT'); pagina.aviso = -5; await esperar(3000); exige(!pagina.musica, 'en el cruce vuelve el mapa')
+gesto('GESTURE_RIGHT'); pagina.aviso = -5; await esperar(3000); exige(!pagina.musica, 'en el cruce vuelve el mapa'); sinCruces = false
 ajustes = { s: 15, m: 'vice', b: 30 }; await esperar(5000); exige(luz.nivel === 30, 'brillo 30')
 // El sistema la cerro y la vuelve a abrir en el mapa
 pagina.onDestroy(); exige(brillo.at(-1) === 'fin' && alCambiar === null, 'cierre'); exige(luz.nivel === 55 && luz.auto && !gesto, 'al salir devuelve el brillo'); abrir(); await esperar(6000); foto('vuelve'); exige(pagina.mapaId > 0 && usa(VICE), 'vuelve al mapa')
