@@ -1,4 +1,4 @@
-CRUCES: mapa de cruces y rotondas en el reloj, para ir en moto
+AMAZMAPS (antes Cruces): mapa de cruces y rotondas en el reloj, para ir en moto
 
 QUÉ HAY AQUÍ
   PROMPT.txt     Contexto y requisitos para continuar el proyecto con un asistente en otro PC.
@@ -9,7 +9,7 @@ QUÉ HAY AQUÍ
 INSTALAR EN EL TELÉFONO
   1. Copia instaladores\Cruces-telefono-0.7.0.apk al teléfono y ábrelo.
   2. Permite instalar desde ese origen si lo pide.
-  3. Abre Cruces y acepta la ubicación precisa y las notificaciones.
+  3. Abre AmazMaps (en la 0.7.0 aún se llama Cruces) y acepta la ubicación precisa y las notificaciones.
   Necesita Android 8.1 o superior, de 64 bits (arm64).
 
 INSTALAR EN EL RELOJ

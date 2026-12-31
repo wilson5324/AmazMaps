@@ -1,8 +1,8 @@
 {
   "configVersion": "v3",
   "app": {
-    "appId": 1099906, "appName": "Cruces", "appType": "app",
-    "version": { "code": 5, "name": "0.3.2" },
+    "appId": 1099906, "appName": "AmazMaps", "appType": "app",
+    "version": { "code": 6, "name": "0.4.0" },
     "icon": "icon.png", "vender": "prueba",
     "description": "Mapa de cruces para ir en moto"
   },
@@ -15,7 +15,7 @@
       "designWidth": 320
     }
   },
-  "i18n": { "es-ES": { "appName": "Cruces" }, "en-US": { "appName": "Cruces" } },
+  "i18n": { "es-ES": { "appName": "AmazMaps" }, "en-US": { "appName": "AmazMaps" } },
   "defaultLanguage": "es-ES",
   "debug": true
 }

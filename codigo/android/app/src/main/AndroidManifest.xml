@@ -8,8 +8,8 @@
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.WAKE_LOCK" />
     <queries><intent><action android:name="android.intent.action.TTS_SERVICE" /></intent></queries>
-    <application android:label="Cruces" android:icon="@drawable/icono" android:allowBackup="false"
-        android:theme="@style/Cruces">
+    <application android:label="AmazMaps" android:icon="@drawable/icono" android:allowBackup="false"
+        android:theme="@style/AmazMaps">
         <activity android:name=".MainActivity" android:exported="true" android:launchMode="singleTask"
             android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboardHidden|uiMode" android:windowSoftInputMode="adjustResize">
             <intent-filter>

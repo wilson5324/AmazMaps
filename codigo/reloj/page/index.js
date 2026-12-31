@@ -1,5 +1,5 @@
 import { createWidget, widget, prop, event, align, text_style } from '@zos/ui'
-import { Vibrator } from '@zos/sensor'
+import { Screen, Vibrator } from '@zos/sensor'
 import { setPageBrightTime, resetPageBrightTime, pauseDropWristScreenOff, resetDropWristScreenOff, setWakeUpRelaunch } from '@zos/display'
 import { connectStatus } from '@zos/ble'
 import { BasePage } from '@zeppos/zml/base-page'
@@ -9,9 +9,6 @@ const ROJO = 0xff5252
 const AMBAR = 0xffc107
 const BLANCO = 0xffffff
 const TENUE = 0xc4c7cf
-const TARJETA = 0x2b2e35
-const VIA = 0x787e8a
-const CALLE = 0x3c404a
 const PUNTO = 56
 const FRANJA = 108 // alto de la franja de indicaciones
 const FRANJA_PIE = 378 // donde empieza la franja del viaje
@@ -21,19 +18,27 @@ const CADA_MAPA = 5000
 const SIN_SENAL = 3000
 const PREGUNTA = 6000 // la pregunta de terminar se cierra sola para no tapar el mapa
 const CUATRO_HORAS = 4 * 3600000
+const ACENTO = -1 // color principal del tema
+// Mismos temas y mismo id que en Tema.java. dir: carpeta de sus imagenes
+const TEMAS = {
+  clasico: { dir: '', fondo: 0, calle: 0x3c404a, via: 0x787e8a, borde: 0, ruta: VERDE, franja: 0, linea: 0x3c404a, tarjeta: 0x2b2e35 },
+  vice: { dir: 'vice/', fondo: 0x1a1430, calle: 0x4a3f72, via: 0xa698d6, borde: 0x0b0816, ruta: 0xff4fa3, franja: 0x0b0816, linea: 0x6b3fa0, tarjeta: 0x332852 }
+}
+const PANTALLA = 15 // segundos encendida mientras el telefono no diga otra cosa
 
-const ABRE = ['Abre Cruces en el teléfono', 'Elige un destino e inicia el viaje para ver la ruta aquí.', BLANCO]
+const ABRE = ['Abre AmazMaps en el teléfono', 'Elige un destino e inicia el viaje para ver la ruta aquí.', BLANCO]
 const ESPERA = {
   sin_ruta: ['Elige un destino', 'Búscalo en el teléfono e inicia el viaje.', BLANCO],
   gps: ['Buscando GPS', 'Sal a cielo abierto. La ruta aparece en cuanto haya señal.', AMBAR],
   calculando: ['Calculando la ruta', 'Espera un momento.', BLANCO],
   sin_internet: ['Sin internet', 'El teléfono vuelve a intentarlo cada 10 segundos.', AMBAR],
-  llego: ['Llegaste', 'Toca la X para terminar el viaje.', VERDE]
+  llego: ['Llegaste', 'Toca la X para terminar el viaje.', ACENTO]
 }
 
 Page(BasePage({
   build() {
     this.viva = true
+    this.tema = TEMAS.clasico
     this.mapaId = -1
     this.viaje = -1
     this.tiempoMapa = -1
@@ -45,8 +50,7 @@ Page(BasePage({
     this.terminado = null
     this.vibrador = new Vibrator()
     setWakeUpRelaunch({ relaunch: true })
-    setPageBrightTime({ brightTime: CUATRO_HORAS })
-    pauseDropWristScreenOff({ duration: CUATRO_HORAS })
+    this.encender(PANTALLA)
 
     const texto = (x, y, w, h, tam, color, extra) => createWidget(widget.TEXT, {
       x, y, w, h, text: '', text_size: tam, color, align_h: align.CENTER_H, align_v: align.CENTER_V, ...extra
@@ -65,12 +69,12 @@ Page(BasePage({
     this.navegar = [this.distancia, this.titulo, this.flecha, this.tiempo, this.falta]
 
     const izquierda = { align_h: align.LEFT }
-    const fondo = caja(52, 158, 376, 154, 34, TARJETA)
-    const icono = createWidget(widget.IMG, { x: 196, y: 54, w: 88, h: 88, src: 'cruces.png' })
+    this.fondo = caja(52, 158, 376, 154, 34, this.tema.tarjeta)
+    this.icono = createWidget(widget.IMG, { x: 196, y: 54, w: 88, h: 88, src: 'cruces.png' })
     this.avisoTitulo = texto(78, 172, 324, 44, 27, BLANCO, izquierda)
     this.avisoTexto = texto(78, 214, 324, 84, 24, TENUE, { ...izquierda, align_v: align.TOP, text_style: text_style.WRAP })
     this.conexionTexto = texto(168, 326, 240, 40, 22, TENUE, izquierda)
-    this.tarjeta = [fondo, icono, this.avisoTitulo, this.avisoTexto, this.conexionTexto]
+    this.tarjeta = [this.fondo, this.icono, this.avisoTitulo, this.avisoTexto, this.conexionTexto]
     // Visible siempre: junto a la tarjeta o en la franja del viaje
     this.conexion = createWidget(widget.IMG, { x: 124, y: 328, w: 36, h: 36, src: 'telefono_no.png' })
 
@@ -83,17 +87,56 @@ Page(BasePage({
     const opcion = (x, text, normal, press, accion) => createWidget(widget.BUTTON, {
       x, y: 238, w: 166, h: 92, radius: 46, text, text_size: 28, color: BLANCO, normal_color: normal, press_color: press, click_func: accion
     })
-    const velo = caja(40, 130, 400, 226, 40, TARJETA)
+    this.velo = caja(40, 130, 400, 226, 40, this.tema.tarjeta)
     const pregunta = texto(60, 152, 360, 64, 31, BLANCO)
     pregunta.setProperty(prop.MORE, { text: '¿Terminar el viaje?', color: BLANCO })
-    this.dialogo = [velo, pregunta,
+    this.dialogo = [this.velo, pregunta,
       opcion(68, 'Terminar', 0xd32f2f, 0x8e1c1c, () => this.terminar()),
       opcion(246, 'Seguir', 0x4a4f5a, 0x33363f, () => this.cerrarPregunta())]
 
     this.ver(this.dialogo, false)
     this.ver(this.boton, false)
     this.avisar(['Conectando', 'Buscando la app del teléfono.', BLANCO])
+    // Si la app sigue viva al volver a encenderse la pantalla, empieza a contar otra vez y pide un mapa nuevo
+    this.pantalla = new Screen()
+    this.alEncender = () => {
+      if (!this.viva || this.pantalla.getStatus() !== 1) return
+      this.encender(this.segundos)
+      this.recibido = Date.now()
+      this.proximoMapa = 0
+    }
+    this.pantalla.onChange(this.alEncender)
     this.ciclo()
+  },
+
+  // Lo que elegiste en el telefono: s, segundos de pantalla (0: siempre); m, tema. La app anterior no los envia
+  ajustar({ s = 0, m }) {
+    if (s !== this.segundos) this.encender(s)
+    const tema = TEMAS[m] || TEMAS.clasico
+    if (tema !== this.tema) this.ponerTema(tema)
+  },
+
+  // Bajar la muñeca no la apaga antes de tiempo. Al levantarla, el sistema la enciende y vuelve a esta pagina
+  encender(s) {
+    this.segundos = s
+    const ms = s > 0 ? s * 1000 : CUATRO_HORAS
+    setPageBrightTime({ brightTime: ms })
+    pauseDropWristScreenOff({ duration: ms })
+  },
+
+  ponerTema(tema) {
+    this.tema = tema
+    this.fondo.setProperty(prop.MORE, { x: 52, y: 158, w: 376, h: 154, radius: 34, color: tema.tarjeta })
+    this.velo.setProperty(prop.MORE, { x: 40, y: 130, w: 400, h: 226, radius: 40, color: tema.tarjeta })
+    this.icono.setProperty(prop.MORE, { src: tema.dir + 'cruces.png' })
+    this.limpiar()
+    this.proximoMapa = 0
+  },
+
+  limpiar() {
+    this.lienzo.drawRect({ x1: 0, y1: 0, x2: 480, y2: 480, color: this.tema.franja })
+    this.punto.setProperty(prop.MORE, { x: -100, y: -100 })
+    this.mapaId = -1
   },
 
   // Canal Bluetooth directo. this.request() de zml 0.0.50 deja de funcionar tras unos 2 minutos
@@ -109,6 +152,7 @@ Page(BasePage({
   },
 
   escribir(w, text, color) {
+    if (color === ACENTO) color = this.tema.ruta
     const clave = text + color
     if (w.ultimo === clave) return
     w.ultimo = clave
@@ -118,11 +162,7 @@ Page(BasePage({
   // Tarjeta al estilo de las notificaciones de Android. Borra el mapa: uno congelado podria
   // indicarte una salida que ya paso
   avisar([titulo, detalle, color]) {
-    if (this.tarjeta.visible !== true || this.mapaId >= 0) {
-      this.lienzo.drawRect({ x1: 0, y1: 0, x2: 480, y2: 480, color: 0 })
-      this.punto.setProperty(prop.MORE, { x: -100, y: -100 })
-      this.mapaId = -1
-    }
+    if (this.tarjeta.visible !== true || this.mapaId >= 0) this.limpiar()
     this.ver(this.navegar, false)
     this.ver(this.tarjeta, true)
     this.ubicarX(X_TARJETA)
@@ -138,7 +178,7 @@ Page(BasePage({
     this.conexion.setProperty(prop.MORE, x === X_MAPA ? { x: 106, y: 406 } : { x: 124, y: 328 })
   },
 
-  // Bluetooth entre el reloj y el telefono, aunque Cruces no este abierta en el telefono
+  // Bluetooth entre el reloj y el telefono, aunque AmazMaps no este abierta en el telefono
   verConexion() {
     const si = !!connectStatus()
     this.escribir(this.conexionTexto, si ? 'Teléfono conectado' : 'Teléfono desconectado', si ? VERDE : ROJO)
@@ -180,6 +220,7 @@ Page(BasePage({
   },
 
   pintar(r, v) {
+    this.ajustar(r)
     if (r.k && r.k === this.terminado) return // respuesta atrasada del viaje que acabas de terminar
     this.terminado = null
     this.clave = r.k
@@ -199,9 +240,9 @@ Page(BasePage({
     // Si el mapa cambio mientras llegaba la respuesta, esas coordenadas son del mapa anterior
     if (v === this.mapaId) this.mover(r)
     const alerta = r.e === 'fuera' ? ['Recalculando', AMBAR] : r.e === 'gps_debil' ? ['GPS débil', ROJO] : null
-    this.escribir(this.distancia, alerta ? '' : r.d < 1000 ? `${r.d} m` : `${(r.d / 1000).toFixed(1).replace('.', ',')} km`, VERDE)
-    this.escribir(this.titulo, alerta ? alerta[0] : r.t, alerta ? alerta[1] : VERDE)
-    const flecha = alerta || !r.f ? null : `f_${r.f}.png`
+    this.escribir(this.distancia, alerta ? '' : r.d < 1000 ? `${r.d} m` : `${(r.d / 1000).toFixed(1).replace('.', ',')} km`, ACENTO)
+    this.escribir(this.titulo, alerta ? alerta[0] : r.t, alerta ? alerta[1] : ACENTO)
+    const flecha = alerta || !r.f ? null : `${this.tema.dir}f_${r.f}.png`
     if (flecha !== this.flechaActual) {
       this.flechaActual = flecha
       this.flecha.setProperty(prop.MORE, flecha ? { x: 346, y: 46, src: flecha } : { x: -100, y: -100 })
@@ -260,7 +301,7 @@ Page(BasePage({
       this.terminado = k
       this.aviso = null
       this.sinViaje()
-      this.avisar(['Viaje terminado', 'Inicia otro desde Cruces en el teléfono.', BLANCO])
+      this.avisar(['Viaje terminado', 'Inicia otro desde AmazMaps en el teléfono.', BLANCO])
     } catch (e) {
       // El viaje sigue y la X queda visible para intentarlo otra vez
     }
@@ -278,20 +319,21 @@ Page(BasePage({
 
   dibujar({ vias, ruta, punta }) {
     const c = this.lienzo
-    c.drawRect({ x1: 0, y1: 0, x2: 480, y2: 480, color: 0 })
+    const t = this.tema
+    c.drawRect({ x1: 0, y1: 0, x2: 480, y2: 480, color: t.fondo })
     for (const v of vias) {
-      if (v[1] & 2) this.linea(v, 2, v[0] + 6, 0) // borde negro: el puente pasa por encima
-      this.linea(v, 2, v[0], v[1] & 1 ? VIA : CALLE)
+      if (v[1] & 2) this.linea(v, 2, v[0] + 6, t.borde) // borde oscuro: el puente pasa por encima
+      this.linea(v, 2, v[0], v[1] & 1 ? t.via : t.calle)
     }
-    this.linea(ruta, 0, 19, 0)
-    this.linea(ruta, 0, 13, VERDE)
+    this.linea(ruta, 0, 19, t.borde)
+    this.linea(ruta, 0, 13, t.ruta)
     if (punta.length === 6) {
-      c.drawPoly({ data_array: [0, 2, 4, 0].map((k) => ({ x: punta[k], y: punta[k + 1] })), color: VERDE })
+      c.drawPoly({ data_array: [0, 2, 4, 0].map((k) => ({ x: punta[k], y: punta[k + 1] })), color: t.ruta })
     }
-    c.drawRect({ x1: 0, y1: 0, x2: 480, y2: FRANJA, color: 0 })
-    c.drawRect({ x1: 0, y1: FRANJA, x2: 480, y2: FRANJA + 3, color: CALLE })
-    c.drawRect({ x1: 0, y1: FRANJA_PIE, x2: 480, y2: 479, color: 0 })
-    c.drawRect({ x1: 0, y1: FRANJA_PIE, x2: 480, y2: FRANJA_PIE + 3, color: CALLE })
+    c.drawRect({ x1: 0, y1: 0, x2: 480, y2: FRANJA, color: t.franja })
+    c.drawRect({ x1: 0, y1: FRANJA, x2: 480, y2: FRANJA + 3, color: t.linea })
+    c.drawRect({ x1: 0, y1: FRANJA_PIE, x2: 480, y2: 479, color: t.franja })
+    c.drawRect({ x1: 0, y1: FRANJA_PIE, x2: 480, y2: FRANJA_PIE + 3, color: t.linea })
   },
 
   // Cuatro pulsos cortos seguidos
@@ -308,6 +350,7 @@ Page(BasePage({
     clearTimeout(this.espera)
     clearTimeout(this.cierre)
     this.vibrador.stop()
+    this.pantalla.offChange(this.alEncender)
     resetPageBrightTime()
     resetDropWristScreenOff()
   }

@@ -30,6 +30,12 @@ public class CrucesTest {
         assertTrue(m.perdido()); assertEquals("fuera", new JSONObject(m.posicion(v, 8000)).getString("e"));
         m.mover(4.609, -74.0911, 10, 5, 9000); m.mover(4.609, -74.0911, 10, 5, 10000); assertTrue(m.llego());
     }
+    @Test public void ajustesParaElReloj() throws Exception {
+        JSONObject o = new JSONObject(Ajustes.agregar("{\"e\":\"sin_ruta\"}", 30, Tema.VICE));
+        assertEquals("sin_ruta", o.getString("e")); assertEquals(30, o.getInt("s")); assertEquals("vice", o.getString("m"));
+        assertSame(Tema.CLASICO, Tema.de("")); assertSame(Tema.VICE, Tema.de("vice")); assertSame(Tema.CLASICO, Tema.de("otro"));
+        assertEquals("15 segundos", Ajustes.nombre(15)); assertEquals("1 minuto", Ajustes.nombre(60)); assertEquals("5 minutos", Ajustes.nombre(300)); assertEquals("Siempre encendida", Ajustes.nombre(0));
+    }
     @Test public void compartidoDesdeMaps() {
         Compartido c = Compartido.leer("Parque Simón Bolívar\nhttps://maps.app.goo.gl/abc"); assertEquals("Parque Simón Bolívar", c.nombre); assertFalse(c.ubicado());
         c = Compartido.leer("https://www.google.com/maps/place/Plaza+de+Bol%C3%ADvar/@4.59,-74.07,17z/data=!3m1!4b1!4m6!3m5!8m2!3d4.5981!4d-74.0760"); assertEquals(4.5981, c.lat, 1e-9); assertEquals(-74.076, c.lon, 1e-9); assertEquals("Plaza de Bolívar", c.nombre);

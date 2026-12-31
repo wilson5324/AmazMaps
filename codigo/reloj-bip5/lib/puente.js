@@ -1,4 +1,4 @@
-// Corre en el telefono, dentro de Zepp: pide los datos a la app Cruces del mismo telefono.
+// Corre en el telefono, dentro de Zepp: pide los datos a la app AmazMaps del mismo telefono.
 const BASE = 'http://127.0.0.1:27466'
 
 async function pedir(traer, ruta) {

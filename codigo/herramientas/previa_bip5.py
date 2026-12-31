@@ -28,7 +28,7 @@ def cara(L):
             if d.textlength(w['text'], font=f) > a*S: print('texto ancho:', w['text'])
     m = Image.new('L', im.size); ImageDraw.Draw(m).rounded_rectangle((0, 0, 320*S-1, 380*S-1), 69*S, fill=255)
     o = Image.new('RGB', im.size, (70, 70, 70)); o.paste(im, (0, 0), m); return o.resize((320, 380), Image.LANCZOS)
-K = ['espera', 'viaje'] + [k for k in F if k[0] == 'm'][:4] + ['pregunta', 'sin_senal', 'llego', 'reabierta']
-h = Image.new('RGB', (5*340+20, 2*400+20), (70, 70, 70))
+K = ['espera', 'viaje'] + [k for k in F if k[0] == 'm'][:4] + ['pregunta', 'sin_senal', 'llego', 'reabierta'] + [k for k in ('vice', 'vice2', 'vice_pregunta', 'vice_llego') if k in F]
+h = Image.new('RGB', (5*340+20, -(-len(K)//5)*400+20), (70, 70, 70))
 for k, n in enumerate(K): h.paste(cara(F[n]), (20+k % 5*340, 20+k//5*400))
 h.save(sys.argv[2])

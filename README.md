@@ -1,10 +1,21 @@
-# Cruces
+# AmazMaps
 
 Mapa de cruces y rotondas en el reloj, para ir en moto.
 
 ![Vista previa en el Active Max](imagenes/vista_previa.png)
 
-La app del teléfono calcula la ruta y prepara el mapa; la app del reloj lo pide y lo dibuja, con la salida resaltada.
+La app del teléfono calcula la ruta y prepara el mapa; la app del reloj lo pide y lo dibuja, con la salida resaltada. Antes se llamaba Cruces.
+
+## Pantalla y temas
+
+En el teléfono, en **Configuración**:
+
+- **Tiempo de pantalla encendida:** 15 segundos (lo normal), 30 segundos, 1 minuto, 5 minutos o siempre. El cambio llega al reloj en un segundo.
+- **Tema:** Clásico o Vice, inspirado en el mapa de GTA 6. Cambia los colores del teléfono y del reloj.
+
+Al girar la muñeca, el reloj vuelve al mapa. Encender la pantalla con ese gesto lo hace el propio reloj, así que debe estar activado en sus ajustes. Con la pantalla apagada, el reloj puede no vibrar en los cruces; la guía por voz del teléfono sigue sonando.
+
+![Temas en el Active Max](imagenes/vista_previa_temas.png)
 
 ## Carpetas
 
@@ -13,9 +24,9 @@ La app del teléfono calcula la ruta y prepara el mapa; la app del reloj lo pide
 | `codigo/android/` | App del teléfono (Android 8.1 o superior, arm64) |
 | `codigo/reloj/` | App del Amazfit Active Max |
 | `codigo/reloj-bip5/` | App del Amazfit Bip 5 |
-| `codigo/herramientas/` | Iconos, vistas previas y prueba simulada del Bip 5 |
+| `codigo/herramientas/` | Iconos, vistas previas y pruebas simuladas de los relojes |
 | `imagenes/` | Cómo se ven |
-| `instaladores/` | APK del teléfono y respaldo de los paquetes de los relojes |
+| `instaladores/` | APK del teléfono (0.7.0, anterior a los temas) y respaldo de los paquetes de los relojes |
 
 ## Requisitos
 
@@ -28,7 +39,7 @@ Gradle busca Android en la variable `ANDROID_HOME`, o en `sdk.dir` dentro de `co
 
 ## App del teléfono
 
-Para usarla sin compilar, copia el APK de `instaladores/` al teléfono, ábrelo y acepta la ubicación precisa y las notificaciones.
+El tiempo de pantalla y los temas necesitan la 0.8.0, que hay que compilar. Para usar la 0.7.0 sin compilar, copia el APK de `instaladores/` al teléfono, ábrelo y acepta la ubicación precisa y las notificaciones.
 
 Para compilarla y pasar las pruebas, desde `codigo/android`:
 
@@ -58,7 +69,7 @@ npx zeus preview -t "Amazfit Active Max"
 
 Para el otro reloj usa `-t "Amazfit Bip 5"`. Los `.zab` no se abren en el teléfono ni en el reloj.
 
-## Prueba del Bip 5 sin reloj
+## Pruebas sin reloj
 
 Desde `codigo/android` (usa internet):
 
@@ -71,6 +82,12 @@ Desde `codigo/reloj-bip5`:
 
 ```powershell
 node ..\herramientas\probar_bip5.mjs C:\temp\rutas\bip0.jsonl C:\temp\salida.json
+```
+
+Desde `codigo/reloj`:
+
+```powershell
+node ..\herramientas\probar_reloj.mjs C:\temp\rutas\r0.jsonl C:\temp\salida.json
 ```
 
 ## Servicios que usa

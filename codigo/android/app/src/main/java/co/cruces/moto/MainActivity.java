@@ -33,20 +33,24 @@ import android.view.inputmethod.InputMethodManager;
 import android.widget.*;
 import java.io.IOException;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import java.util.function.IntConsumer;
 import org.json.JSONArray;
 import org.json.JSONException;
 import org.json.JSONObject;
 
 /** Mapa completo con el buscador abajo. Pasa por tres momentos: elegir destino, vista previa y viaje. */
 public final class MainActivity extends Activity implements LocationListener {
-    private static final int VERDE = 0xFF00E676, GRIS = 0xFFAAB2BD, AMBAR = 0xFFFFC107, PANEL = 0xFF1B2027, ALTO = 0xFF2A313B, TINTA = 0xFF06210F;
+    private static final int GRIS = 0xFFAAB2BD, AMBAR = 0xFFFFC107;
     private static final int RECIENTES = 3;
+    private static final String ABIERTA = "configuracion";
     static boolean simular;   // se apaga al cerrar la app, para no simular un viaje real por descuido
     static Location fija;     // solo para pruebas: posicion que reemplaza al GPS
 
+    private Tema tema;
     private final Handler h = new Handler(Looper.getMainLooper());
     private final ExecutorService red = Executors.newSingleThreadExecutor();
     private Mapa mapa; private FrameLayout raiz; private ScrollView config, desplegable;
@@ -60,22 +64,23 @@ public final class MainActivity extends Activity implements LocationListener {
     // ---------- Pantalla ----------
 
     @Override protected void onCreate(Bundle b) {
+        tema = Ajustes.tema(this); if (tema == Tema.VICE) setTheme(R.style.AmazMaps_Vice);
         super.onCreate(b);
         raiz = new FrameLayout(this);
-        mapa = new Mapa(this, b, () -> { ocultarTeclado(); if (!resultados) ver(desplegable, false); });
+        mapa = new Mapa(this, b, tema, () -> { ocultarTeclado(); if (!resultados) ver(desplegable, false); });
         raiz.addView(mapa.vista, new FrameLayout.LayoutParams(-1, -1));
 
-        giro = columna(); giro.setBackground(fondo(PANEL, 24)); giro.setPadding(dp(20), dp(12), dp(20), dp(14));
-        giroDistancia = texto(giro, 30, VERDE, true); giroTitulo = texto(giro, 19, VERDE, false);
+        giro = columna(); giro.setBackground(fondo(tema.panel, 24)); giro.setPadding(dp(20), dp(12), dp(20), dp(14));
+        giroDistancia = texto(giro, 30, tema.ruta, true); giroTitulo = texto(giro, 19, tema.ruta, false);
         raiz.addView(giro, new FrameLayout.LayoutParams(-1, -2, Gravity.TOP));
 
         pie = columna(); raiz.addView(pie, new FrameLayout.LayoutParams(-1, -2, Gravity.BOTTOM));
-        reloj = icono(R.drawable.ic_reloj_no, "Reloj", () -> mensaje(Enlace.relojConectado() ? "Reloj conectado" : "Reloj desconectado. Abre Cruces en el reloj."));
-        reloj.setBackground(tocable(PANEL, 28)); LinearLayout.LayoutParams pw = new LinearLayout.LayoutParams(dp(56), dp(56)); pw.gravity = Gravity.END; pw.setMargins(0, 0, dp(12), dp(12)); pie.addView(reloj, pw);
-        ImageView centrar = icono(R.drawable.ic_centrar, "Centrar el mapa", () -> mapa.centrar()); centrar.setBackground(tocable(PANEL, 28));
+        reloj = icono(R.drawable.ic_reloj_no, "Reloj", () -> mensaje(Enlace.relojConectado() ? "Reloj conectado" : "Reloj desconectado. Abre AmazMaps en el reloj."));
+        reloj.setBackground(tocable(tema.panel, 28)); LinearLayout.LayoutParams pw = new LinearLayout.LayoutParams(dp(56), dp(56)); pw.gravity = Gravity.END; pw.setMargins(0, 0, dp(12), dp(12)); pie.addView(reloj, pw);
+        ImageView centrar = icono(R.drawable.ic_centrar, "Centrar el mapa", () -> mapa.centrar()); centrar.setBackground(tocable(tema.panel, 28));
         LinearLayout.LayoutParams pc = new LinearLayout.LayoutParams(dp(56), dp(56)); pc.gravity = Gravity.END; pc.setMargins(0, 0, dp(12), dp(12)); pie.addView(centrar, pc);
 
-        LinearLayout panel = columna(); panel.setBackground(fondo(PANEL, 28)); panel.setPadding(dp(12), dp(12), dp(12), dp(12)); panel.setClickable(true);
+        LinearLayout panel = columna(); panel.setBackground(fondo(tema.panel, 28)); panel.setPadding(dp(12), dp(12), dp(12), dp(12)); panel.setClickable(true);
         LinearLayout.LayoutParams pp = new LinearLayout.LayoutParams(-1, -2); pp.setMargins(dp(8), 0, dp(8), dp(8)); pie.addView(panel, pp);
         simulando = texto(panel, 15, AMBAR, true); simulando.setPadding(dp(8), 0, dp(8), dp(8));
         aviso = texto(panel, 16, AMBAR, false); aviso.setPadding(dp(8), 0, dp(8), dp(10)); aviso("");
@@ -94,6 +99,7 @@ public final class MainActivity extends Activity implements LocationListener {
         recientes(); mostrar();
         if (!permiso()) pedirPermiso();
         if (b == null) recibir(getIntent());
+        else if (b.containsKey(ABIERTA)) { configuracion(true); config.post(() -> config.scrollTo(0, b.getInt(ABIERTA))); }   // al cambiar de tema
     }
 
     private void margenes() {
@@ -109,7 +115,7 @@ public final class MainActivity extends Activity implements LocationListener {
         lista = columna(); lista.setPadding(0, 0, 0, dp(8)); desplegable.addView(lista); inicio.addView(desplegable);
         LinearLayout fila = fila(); inicio.addView(fila);
 
-        LinearLayout caja = fila(); caja.setBackground(fondo(ALTO, 28)); caja.setPadding(dp(16), 0, dp(4), 0);
+        LinearLayout caja = fila(); caja.setBackground(fondo(tema.alto, 28)); caja.setPadding(dp(16), 0, dp(4), 0);
         ImageView lupa = new ImageView(this); lupa.setImageResource(R.drawable.ic_buscar); lupa.setColorFilter(GRIS); caja.addView(lupa, new LinearLayout.LayoutParams(dp(24), dp(24)));
         buscador = new EditText(this); buscador.setHint("¿A dónde vas?"); buscador.setTextColor(Color.WHITE); buscador.setHintTextColor(GRIS); buscador.setTextSize(18);
         buscador.setBackground(null); buscador.setPadding(dp(12), 0, dp(4), 0);
@@ -131,11 +137,11 @@ public final class MainActivity extends Activity implements LocationListener {
     private void crearPrevia(LinearLayout panel) {
         previa = columna(); previa.setPadding(dp(8), dp(4), dp(8), 0); panel.addView(previa);
         prevNombre = texto(previa, 18, Color.WHITE, true); prevNombre.setMaxLines(2); prevNombre.setEllipsize(TextUtils.TruncateAt.END);
-        prevResumen = texto(previa, 28, VERDE, true); prevCalles = texto(previa, 16, GRIS, false);
+        prevResumen = texto(previa, 28, tema.ruta, true); prevCalles = texto(previa, 16, GRIS, false);
         texto(previa, 13, GRIS, false).setText("Tiempo aproximado, sin contar el tráfico.");
         LinearLayout f = fila(); f.setPadding(0, dp(14), 0, 0); previa.addView(f);
-        boton(f, "Cancelar", ALTO, Color.WHITE, 2, this::cancelar);
-        aceptar = boton(f, "", VERDE, TINTA, 3, () -> { if (ruta == null) calcular(); else iniciar(); });
+        boton(f, "Cancelar", tema.alto, Color.WHITE, 2, this::cancelar);
+        aceptar = boton(f, "", tema.ruta, tema.tinta, 3, () -> { if (ruta == null) calcular(); else iniciar(); });
     }
 
     private void crearViaje(LinearLayout panel) {
@@ -149,7 +155,7 @@ public final class MainActivity extends Activity implements LocationListener {
     }
 
     private void crearConfiguracion() {
-        config = new ScrollView(this); config.setBackgroundColor(0xFF14181E); config.setClickable(true);
+        config = new ScrollView(this); config.setBackgroundColor(tema.config); config.setClickable(true);
         LinearLayout c = columna(); c.setPadding(dp(20), dp(8), dp(20), dp(24)); config.addView(c);
         LinearLayout f = fila(); f.addView(icono(R.drawable.ic_volver, "Volver al mapa", () -> configuracion(false)), new LinearLayout.LayoutParams(dp(48), dp(48)));
         TextView t = texto(f, 22, Color.WHITE, true); t.setText("Configuración"); t.setPadding(dp(8), 0, 0, 0); c.addView(f);
@@ -163,6 +169,22 @@ public final class MainActivity extends Activity implements LocationListener {
             prueba.decir("En 300 metros, en la rotonda, toma la cuarta salida");
             h.postDelayed(() -> { if (!prueba.problema.isEmpty()) mensaje(prueba.problema); }, 1500);
         });
+
+        seccion(c, "Reloj");
+        texto(c, 18, Color.WHITE, false).setText("Tiempo de pantalla encendida");
+        List<String> tiempos = new ArrayList<>(); int elegido = 0;
+        for (int i = 0; i < Ajustes.SEGUNDOS.length; i++) { tiempos.add(Ajustes.nombre(Ajustes.SEGUNDOS[i])); if (Ajustes.SEGUNDOS[i] == Ajustes.pantalla(this)) elegido = i; }
+        opciones(c, tiempos, elegido, i -> memoria().edit().putInt(Ajustes.PANTALLA, Ajustes.SEGUNDOS[i]).apply());
+        texto(c, 14, GRIS, false).setText("Al girar la muñeca, el reloj vuelve a mostrar el mapa. Para eso activa en el reloj el encendido al levantar la muñeca. "
+                + "Con la pantalla apagada, el reloj puede no vibrar en los cruces; la guía por voz sigue sonando.");
+
+        seccion(c, "Tema");
+        List<String> temas = new ArrayList<>(); for (Tema x : Tema.TODOS) temas.add(x.nombre);
+        opciones(c, temas, Arrays.asList(Tema.TODOS).indexOf(tema), i -> {
+            if (Tema.TODOS[i] == tema) return;
+            memoria().edit().putString(Ajustes.TEMA, Tema.TODOS[i].id).apply(); recreate();
+        });
+        texto(c, 14, GRIS, false).setText("Cambia los colores del teléfono y del reloj.");
 
         seccion(c, "Trayectos");
         interruptor(c, "Guardar la velocidad", Trayectos.activado(this)).setOnCheckedChangeListener((v, si) -> {
@@ -179,7 +201,7 @@ public final class MainActivity extends Activity implements LocationListener {
         seccion(c, "Pruebas");
         interruptor(c, "Simular el recorrido", simular).setOnCheckedChangeListener((v, si) -> { simular = si; mostrar(); });
         texto(c, 14, GRIS, false).setText("El viaje avanza solo a 35 km/h, sin usar el GPS. Se apaga al cerrar la app.");
-        copiaReloj = new MapaView(this); LinearLayout.LayoutParams pr = new LinearLayout.LayoutParams(-1, dp(300)); pr.topMargin = dp(16); c.addView(copiaReloj, pr);
+        copiaReloj = new MapaView(this, tema); LinearLayout.LayoutParams pr = new LinearLayout.LayoutParams(-1, dp(300)); pr.topMargin = dp(16); c.addView(copiaReloj, pr);
         datos = texto(c, 15, Color.WHITE, false); datos.setPadding(0, dp(16), 0, dp(4));
         ancho(c, "Copiar datos del viaje", () -> {
             getSystemService(ClipboardManager.class).setPrimaryClip(ClipData.newPlainText("datos", ViajeService.medidor.resumen())); mensaje("Datos copiados");
@@ -198,11 +220,11 @@ public final class MainActivity extends Activity implements LocationListener {
         trayectos.removeAllViews(); List<Trayectos.Trayecto> l = Trayectos.leer(this);
         if (l.isEmpty()) { TextView t = texto(trayectos, 15, GRIS, false); t.setText("Aún no hay trayectos guardados."); t.setPadding(0, dp(12), 0, 0); return; }
         for (Trayectos.Trayecto x : l) {
-            LinearLayout f = columna(); f.setBackground(fondo(PANEL, 16)); f.setPadding(dp(14), dp(10), dp(14), dp(10));
+            LinearLayout f = columna(); f.setBackground(fondo(tema.panel, 16)); f.setPadding(dp(14), dp(10), dp(14), dp(10));
             LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(-1, -2); p.topMargin = dp(8); trayectos.addView(f, p);
             TextView n = texto(f, 16, Color.WHITE, true); n.setText(x.destino); n.setSingleLine(true); n.setEllipsize(TextUtils.TruncateAt.END);
             texto(f, 13, GRIS, false).setText(x.detalle());
-            texto(f, 15, VERDE, true).setText(x.velocidades());
+            texto(f, 15, tema.ruta, true).setText(x.velocidades());
         }
     }
 
@@ -273,7 +295,7 @@ public final class MainActivity extends Activity implements LocationListener {
         lista.removeAllViews();
         if (!encabezado.isEmpty() && !l.isEmpty()) { TextView t = texto(lista, 14, GRIS, true); t.setText(encabezado); t.setPadding(dp(8), 0, 0, dp(4)); }
         for (Red.Lugar x : l) {
-            LinearLayout f = fila(); f.setBackground(tocable(PANEL, 16)); f.setPadding(dp(8), dp(6), dp(8), dp(6)); f.setMinimumHeight(dp(58)); f.setOnClickListener(v -> elegido(x));
+            LinearLayout f = fila(); f.setBackground(tocable(tema.panel, 16)); f.setPadding(dp(8), dp(6), dp(8), dp(6)); f.setMinimumHeight(dp(58)); f.setOnClickListener(v -> elegido(x));
             ImageView i = new ImageView(this); i.setImageResource(dibujo); i.setColorFilter(GRIS); f.addView(i, new LinearLayout.LayoutParams(dp(24), dp(24)));
             LinearLayout c = columna(); c.setPadding(dp(14), 0, 0, 0); f.addView(c, new LinearLayout.LayoutParams(0, -2, 1));
             TextView n = texto(c, 17, Color.WHITE, false); n.setText(x.nombre); n.setSingleLine(true); n.setEllipsize(TextUtils.TruncateAt.END);
@@ -394,7 +416,7 @@ public final class MainActivity extends Activity implements LocationListener {
 
     private void mostrar() {
         boolean conectado = Enlace.relojConectado();
-        reloj.setImageResource(conectado ? R.drawable.ic_reloj : R.drawable.ic_reloj_no); reloj.setColorFilter(conectado ? VERDE : GRIS);
+        reloj.setImageResource(conectado ? R.drawable.ic_reloj : R.drawable.ic_reloj_no); reloj.setColorFilter(conectado ? tema.ruta : GRIS);
         reloj.setContentDescription(conectado ? "Reloj conectado" : "Reloj desconectado");
         ViajeService s = ViajeService.activo;
         if (s != null) { iniciando = false; lugar = null; ruta = null; huboViaje = true; }
@@ -417,8 +439,8 @@ public final class MainActivity extends Activity implements LocationListener {
         mapa.mostrar(s.ruta(), s.destino(), true);
         double[] p = s.motor.donde(ahora); if (p != null) mapa.posicion(p[0], p[1], p[2]);
         viajeNombre.setText("Hacia " + s.nombre);
-        viajeReloj.setText(d < 0 ? "Abre Cruces en el reloj" : d < Medidor.CORTE ? "Reloj conectado" : "Reloj sin señal hace " + d / 1000 + " s");
-        viajeReloj.setTextColor(d >= 0 && d < Medidor.CORTE ? VERDE : AMBAR);
+        viajeReloj.setText(d < 0 ? "Abre AmazMaps en el reloj" : d < Medidor.CORTE ? "Reloj conectado" : "Reloj sin señal hace " + d / 1000 + " s");
+        viajeReloj.setTextColor(d >= 0 && d < Medidor.CORTE ? tema.ruta : AMBAR);
         String e = ""; boolean guia = false;
         try {
             JSONObject o = new JSONObject(s.estado(-1, ahora));
@@ -458,7 +480,7 @@ public final class MainActivity extends Activity implements LocationListener {
         i.setBackground(tocable(0, 24)); i.setContentDescription(descripcion); i.setOnClickListener(v -> r.run()); return i;
     }
     private View engranaje() {
-        ImageView i = icono(R.drawable.ic_ajustes, "Configuración", () -> configuracion(true)); i.setBackground(tocable(ALTO, 28));
+        ImageView i = icono(R.drawable.ic_ajustes, "Configuración", () -> configuracion(true)); i.setBackground(tocable(tema.alto, 28));
         LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(dp(56), dp(56)); p.setMarginStart(dp(8)); i.setLayoutParams(p); return i;
     }
     private TextView boton(LinearLayout f, String s, int color, int tinta, int peso, Runnable r) {
@@ -466,10 +488,18 @@ public final class MainActivity extends Activity implements LocationListener {
         b.setBackground(tocable(color, 28)); b.setOnClickListener(v -> r.run());
         LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(0, dp(56), peso); if (f.getChildCount() > 0) p.setMarginStart(dp(8)); f.addView(b, p); return b;
     }
-    private void ancho(LinearLayout c, String s, Runnable r) { LinearLayout f = fila(); f.setPadding(0, dp(10), 0, 0); boton(f, s, ALTO, Color.WHITE, 1, r); c.addView(f); }
-    private void seccion(LinearLayout c, String s) { TextView t = texto(c, 15, VERDE, true); t.setText(s); t.setPadding(0, dp(24), 0, dp(4)); }
+    private void ancho(LinearLayout c, String s, Runnable r) { LinearLayout f = fila(); f.setPadding(0, dp(10), 0, 0); boton(f, s, tema.alto, Color.WHITE, 1, r); c.addView(f); }
+    private void seccion(LinearLayout c, String s) { TextView t = texto(c, 15, tema.ruta, true); t.setText(s); t.setPadding(0, dp(24), 0, dp(4)); }
     private Switch interruptor(LinearLayout c, String s, boolean si) {
         Switch w = new Switch(this); w.setText(s); w.setTextColor(Color.WHITE); w.setTextSize(18); w.setMinHeight(dp(56)); w.setChecked(si); c.addView(w, new LinearLayout.LayoutParams(-1, -2)); return w;
+    }
+    private void opciones(LinearLayout c, List<String> nombres, int elegida, IntConsumer alElegir) {
+        RadioGroup g = new RadioGroup(this); c.addView(g, new LinearLayout.LayoutParams(-1, -2));
+        for (int i = 0; i < nombres.size(); i++) {
+            RadioButton b = new RadioButton(this); b.setId(i + 1); b.setText(nombres.get(i)); b.setTextColor(Color.WHITE); b.setTextSize(17); b.setMinHeight(dp(48)); g.addView(b, new RadioGroup.LayoutParams(-1, -2));
+        }
+        g.check(elegida + 1); g.setSaveEnabled(false); for (int i = 0; i < g.getChildCount(); i++) g.getChildAt(i).setSaveEnabled(false);
+        g.setOnCheckedChangeListener((v, id) -> { if (id > 0) alElegir.accept(id - 1); });
     }
     private int dp(int n) { return Math.round(n * getResources().getDisplayMetrics().density); }
 
@@ -483,6 +513,6 @@ public final class MainActivity extends Activity implements LocationListener {
     @Override protected void onPause() { h.removeCallbacks(refresco); getSystemService(LocationManager.class).removeUpdates(this); mapa.vista.onPause(); super.onPause(); }
     @Override protected void onStop() { Enlace.cerrar(this); mapa.vista.onStop(); super.onStop(); }
     @Override public void onLowMemory() { super.onLowMemory(); mapa.vista.onLowMemory(); }
-    @Override protected void onSaveInstanceState(Bundle b) { super.onSaveInstanceState(b); mapa.vista.onSaveInstanceState(b); }
+    @Override protected void onSaveInstanceState(Bundle b) { super.onSaveInstanceState(b); mapa.vista.onSaveInstanceState(b); if (config.getVisibility() == View.VISIBLE) b.putInt(ABIERTA, config.getScrollY()); }
     @Override protected void onDestroy() { if (prueba != null) prueba.cerrar(); red.shutdownNow(); h.removeCallbacksAndMessages(null); mapa.vista.onDestroy(); super.onDestroy(); }
 }
