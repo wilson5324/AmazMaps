@@ -1,0 +1,21 @@
+# Librerías y compilados
+node_modules/
+dist/
+build/
+.gradle/
+
+# Python
+__pycache__/
+
+# Claves y configuración local
+local.properties
+*.keystore
+*.jks
+.env
+
+# Editores
+.idea/
+*.iml
+
+# Notas personales
+PROMPT.txt

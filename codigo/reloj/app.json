@@ -1,0 +1,24 @@
+{
+  "configVersion": "v3",
+  "app": {
+    "appId": 1099904, "appName": "Cruces", "appType": "app",
+    "version": { "code": 6, "name": "0.4.1" },
+    "icon": "icon.png", "vender": "prueba",
+    "description": "Mapa de cruces para ir en moto"
+  },
+  "permissions": ["data:os.device.info"],
+  "runtime": { "apiVersion": { "compatible": "3.6", "target": "4.2", "minVersion": "3.6" } },
+  "targets": {
+    "default": {
+      "module": {
+        "page": { "pages": ["page/index"] },
+        "app-side": { "path": "app-side/index" }
+      },
+      "platforms": [{ "st": "r" }],
+      "designWidth": 480
+    }
+  },
+  "i18n": { "es-ES": { "appName": "Cruces" }, "en-US": { "appName": "Cruces" } },
+  "defaultLanguage": "es-ES",
+  "debug": true
+}

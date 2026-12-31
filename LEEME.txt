@@ -1,0 +1,29 @@
+CRUCES: mapa de cruces y rotondas en el reloj, para ir en moto
+
+QUÉ HAY AQUÍ
+  PROMPT.txt     Contexto y requisitos para continuar el proyecto con un asistente en otro PC.
+  instaladores   App del teléfono y paquetes de los relojes.
+  codigo         Código de la app del teléfono y de los dos relojes.
+  imagenes       Cómo se ven.
+
+INSTALAR EN EL TELÉFONO
+  1. Copia instaladores\Cruces-telefono-0.7.0.apk al teléfono y ábrelo.
+  2. Permite instalar desde ese origen si lo pide.
+  3. Abre Cruces y acepta la ubicación precisa y las notificaciones.
+  Necesita Android 8.1 o superior, de 64 bits (arm64).
+
+INSTALAR EN EL RELOJ
+  Los .zab son una copia de respaldo del paquete compilado: no se abren en el teléfono ni en el reloj.
+  El reloj se instala con un código QR desde el PC:
+  1. Instala Node.js y abre una terminal en codigo\reloj (Active Max) o codigo\reloj-bip5 (Bip 5).
+  2. Ejecuta:  npm install
+  3. Ejecuta:  npx zeus login   (inicia sesión con tu cuenta de Zepp)
+  4. Ejecuta:  npx zeus preview -t "Amazfit Active Max"
+         o:    npx zeus preview -t "Amazfit Bip 5"
+  5. Escanea el QR con la app Zepp del teléfono vinculado al reloj, con el modo de desarrollador activo.
+
+QUÉ NO SE INCLUYÓ
+  - Las librerías (node_modules) y archivos temporales: se descargan al preparar el proyecto.
+  - Tu sesión de Zepp: hay que iniciarla en el PC nuevo.
+  - La clave que firma la app del teléfono. Para compilar en otro PC y actualizar sin desinstalar,
+    copia por separado el archivo .android\debug.keystore de tu carpeta de usuario. No la compartas.

@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="Cruces" parent="@android:style/Theme.Material.NoActionBar">
+        <item name="android:colorAccent">#00E676</item>
+        <item name="android:windowBackground">@color/fondo</item>
+    </style>
+    <color name="fondo">#14181E</color>
+</resources>
