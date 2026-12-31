@@ -16,6 +16,7 @@ import org.maplibre.android.geometry.LatLngBounds;
 import org.maplibre.android.maps.MapLibreMap;
 import org.maplibre.android.maps.MapView;
 import org.maplibre.android.maps.Style;
+import org.maplibre.android.style.layers.BackgroundLayer;
 import org.maplibre.android.style.layers.CircleLayer;
 import org.maplibre.android.style.layers.FillLayer;
 import org.maplibre.android.style.layers.Layer;
@@ -36,15 +37,15 @@ final class Mapa {
     private static final LatLng BOGOTA = new LatLng(4.65, -74.1);
 
     final MapView vista;
-    private final Activity actividad; private final float dp; private final boolean noche;
+    private final Activity actividad; private final float dp; private final boolean noche; private final Tema tema;
     private MapLibreMap mapa; private Style estilo;
     private LatLng yo; private double rumbo; private boolean viaje, siguiendo = true, encuadrado, primera = true;
     private Ruta ruta; private Red.Lugar destino; private int arriba, abajo;
 
     /** alTocar: se llama cuando mueves el mapa con el dedo. */
-    Mapa(Activity a, Bundle b, Runnable alTocar) {
-        actividad = a; dp = a.getResources().getDisplayMetrics().density;
-        noche = (a.getResources().getConfiguration().uiMode & Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES;
+    Mapa(Activity a, Bundle b, Tema t, Runnable alTocar) {
+        actividad = a; tema = t; dp = a.getResources().getDisplayMetrics().density;
+        noche = t != Tema.CLASICO || (a.getResources().getConfiguration().uiMode & Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES;
         MapLibre.getInstance(a);
         vista = new MapView(a); vista.onCreate(b);
         vista.getMapAsync(m -> {
@@ -61,20 +62,21 @@ final class Mapa {
 
     boolean noche() { return noche; }
 
-    /** El estilo oscuro trae las calles casi negras: se aclaran con los mismos tonos del reloj. */
-    private static void aclarar(Style s) {
+    /** El estilo oscuro trae las calles casi negras: se cambian por los tonos del tema. */
+    private void aclarar(Style s) {
         for (Layer c : s.getLayers()) {
             String id = c.getId();
-            if (c instanceof SymbolLayer && (id.startsWith("highway_name") || id.startsWith("place_")))
-                c.setProperties(PropertyFactory.textColor(id.startsWith("place_") ? 0xFFDDE1E8 : 0xFFB4BAC5), PropertyFactory.textHaloColor(0xFF14181E), PropertyFactory.textHaloWidth(1.5f));
+            if (c instanceof BackgroundLayer) { if (tema.mapaFondo != 0) c.setProperties(PropertyFactory.backgroundColor(tema.mapaFondo)); }
+            else if (c instanceof SymbolLayer && (id.startsWith("highway_name") || id.startsWith("place_")))
+                c.setProperties(PropertyFactory.textColor(id.startsWith("place_") ? 0xFFDDE1E8 : 0xFFB4BAC5), PropertyFactory.textHaloColor(tema.mapaBorde), PropertyFactory.textHaloWidth(1.5f));
             else if (c instanceof LineLayer && id.startsWith("highway_")) {
-                if (id.equals("highway_path")) c.setProperties(PropertyFactory.lineColor(0xFF2A2F38));
-                else if (id.equals("highway_minor")) c.setProperties(PropertyFactory.lineColor(0xFF3C424D));
-                else if (id.endsWith("_casing")) c.setProperties(PropertyFactory.lineColor(0xFF14181E));
-                else c.setProperties(PropertyFactory.lineColor(id.startsWith("highway_motorway") ? 0xFF7C8494 : 0xFF626977));
-            } else if (c instanceof FillLayer && (id.equals("landuse_park") || id.equals("landcover_wood"))) c.setProperties(PropertyFactory.fillColor(0xFF1B2A22));
+                if (id.equals("highway_path")) c.setProperties(PropertyFactory.lineColor(tema.sendero));
+                else if (id.equals("highway_minor")) c.setProperties(PropertyFactory.lineColor(tema.menor));
+                else if (id.endsWith("_casing")) c.setProperties(PropertyFactory.lineColor(tema.mapaBorde));
+                else c.setProperties(PropertyFactory.lineColor(id.startsWith("highway_motorway") ? tema.autopista : tema.principal));
+            } else if (c instanceof FillLayer && (id.equals("landuse_park") || id.equals("landcover_wood"))) c.setProperties(PropertyFactory.fillColor(tema.parque));
             else if (c instanceof FillLayer && id.equals("water") || id.equals("waterway")) {
-                if (c instanceof FillLayer) c.setProperties(PropertyFactory.fillColor(0xFF1B2C40)); else c.setProperties(PropertyFactory.lineColor(0xFF1B2C40));
+                if (c instanceof FillLayer) c.setProperties(PropertyFactory.fillColor(tema.agua)); else c.setProperties(PropertyFactory.lineColor(tema.agua));
             }
         }
     }
@@ -82,7 +84,7 @@ final class Mapa {
     private void capas(Style s) {
         if (noche) aclarar(s);
         s.addSource(new GeoJsonSource(RUTA)); s.addSource(new GeoJsonSource(DESTINO)); s.addSource(new GeoJsonSource(YO));
-        s.addLayer(linea("borde", 11, noche ? 0xFF000000 : 0xFF00753C)); s.addLayer(linea("linea", 7, 0xFF00C767));
+        s.addLayer(linea("borde", 11, noche ? 0xFF000000 : 0xFF00753C)); s.addLayer(linea("linea", 7, tema.mapaRuta));
         s.addImage("pin", imagen(R.drawable.ic_destino, 0xFFE53935, 44));
         s.addLayer(new SymbolLayer(DESTINO, DESTINO).withProperties(PropertyFactory.iconImage("pin"), PropertyFactory.iconAnchor(Property.ICON_ANCHOR_BOTTOM),
                 PropertyFactory.iconAllowOverlap(true), PropertyFactory.iconIgnorePlacement(true)));

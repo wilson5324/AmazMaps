@@ -1,8 +1,13 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <style name="Cruces" parent="@android:style/Theme.Material.NoActionBar">
+    <style name="AmazMaps" parent="@android:style/Theme.Material.NoActionBar">
         <item name="android:colorAccent">#00E676</item>
         <item name="android:windowBackground">@color/fondo</item>
     </style>
+    <style name="AmazMaps.Vice">
+        <item name="android:colorAccent">#FF4FA3</item>
+        <item name="android:windowBackground">@color/fondo_vice</item>
+    </style>
+    <color name="fondo_vice">#130E24</color>
     <color name="fondo">#14181E</color>
 </resources>
